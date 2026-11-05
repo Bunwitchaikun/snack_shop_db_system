@@ -1,6 +1,6 @@
 {
-  "summary":  "Implementation plan to align the web application with the official CS430 Final Report PDF:\n- Update database schema to the exact 10 tables (including SHIPPING, PURCHASING, RECEIPT, SALES) with relational constraints\n- Update Peter Chen ER Diagram to display all 10 entities and 10 relationships matching page 5 & 10 of the PDF\n- Update Data Dictionary for all 10 tables matching pages 19-32\n- Add product images into the POS catalog\n- Update Presentation & Code Guide with official Bangkok University student and instructor information",
-  "updatedAt":  "2026-11-01T16:46:25.310533133Z",
-  "requestFeedback":  true,
-  "userFacing":  true
+  "summary": "แผนงานการเชื่อมต่อ Microsoft SQL Server และระบบสาธิต 2 จอ (Live Split-Screen Presentation Mode) สำหรับการนำเสนอวิชา CS430 มหาวิทยาลัยกรุงเทพ ครอบคลุมขั้นตอนติดตั้งเครื่อง Local, การตั้งค่า SSMS, T-SQL DDL/DML Script ครบ 10 ตาราง, และโหมดจำลอง SSMS ภายในเว็บแอป",
+  "updatedAt": "2026-11-05T08:58:08.401640071Z",
+  "requestFeedback": true,
+  "userFacing": true
 }

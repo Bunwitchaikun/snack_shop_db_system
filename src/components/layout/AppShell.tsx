@@ -3,13 +3,14 @@ import {
   LayoutDashboard, Package, Truck, FolderTree, ShoppingCart,
   Store, Layers, BarChart3, Database, Network, FileText,
   Sun, Moon, Menu, X, RefreshCw, CheckCircle2, AlertCircle,
-  HardDrive
+  HardDrive, Columns2
 } from 'lucide-react';
 import { DbHealth } from '../../types';
 import { apiClient } from '../../services/apiClient';
 
 export type NavPage =
   | 'dashboard'
+  | 'dual_presentation'
   | 'products'
   | 'suppliers'
   | 'categories'
@@ -90,6 +91,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   const navItems = [
     { id: 'dashboard', label: 'แดชบอร์ด', sub: 'Dashboard', icon: LayoutDashboard },
+    { id: 'dual_presentation', label: 'สาธิต 2 จอ (Live Demo)', sub: 'POS & SSMS Studio', icon: Columns2, isHighlight: true },
     { id: 'products', label: 'จัดการสินค้า', sub: 'Products CRUD', icon: Package },
     { id: 'suppliers', label: 'ผู้จัดจำหน่าย', sub: 'Suppliers', icon: Truck },
     { id: 'categories', label: 'หมวดหมู่สินค้า', sub: 'Categories', icon: FolderTree },

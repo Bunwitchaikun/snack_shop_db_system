@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import {
   FileText, CheckSquare, Printer, Code2, Award, UserCheck,
-  ChevronDown, ChevronRight, Copy, Check
+  ChevronDown, ChevronRight, Copy, Check, Database, Download,
+  Monitor, ShieldCheck, HardDrive, Sparkles
 } from 'lucide-react';
 
 export const PresentationGuideView: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'rubric' | 'code' | 'printable'>('rubric');
+  const [activeTab, setActiveTab] = useState<'rubric' | 'code' | 'printable' | 'setup_guide'>('rubric');
   const [copiedSection, setCopiedSection] = useState<string | null>(null);
 
   const handleCopy = (code: string, id: string) => {
@@ -144,6 +145,14 @@ const rows = db.prepare(sql).all(limit, offset);`
             }`}
           >
             ฟอร์มอธิบายโค้ดด้วยลายมือ
+          </button>
+          <button
+            onClick={() => setActiveTab('setup_guide')}
+            className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${
+              activeTab === 'setup_guide' ? 'bg-white dark:bg-neutral-900 text-[#007AFF] shadow-xs' : 'text-neutral-600 dark:text-neutral-400'
+            }`}
+          >
+            ตั้งค่า SSMS & นำเสนอ 2 จอ
           </button>
         </div>
       </div>
@@ -442,6 +451,121 @@ const rows = db.prepare(sql).all(limit, offset);`
               <div>
                 <p>ลงชื่ออาจารย์ผู้ประเมิน ___________________________</p>
                 <p className="text-[11px] text-neutral-500 mt-1">( คะแนนส่วนบุคคล: _____ / 10 คะแนน )</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 4: Local SQL Server & Dual-Screen Presentation Guide */}
+      {activeTab === 'setup_guide' && (
+        <div className="space-y-4 text-xs">
+          {/* Top Banner */}
+          <div className="p-5 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 bg-[#FFFFFF] dark:bg-[#1C1C1E] shadow-xs space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-blue-500" />
+              <h3 className="font-bold text-sm text-neutral-900 dark:text-white">
+                คู่มือการจัดจอ 2 ฝั่ง และการต่อเข้ากับ Microsoft SQL Server (SSMS) ของจริง
+              </h3>
+            </div>
+            <p className="text-neutral-500 leading-relaxed">
+              ตอบโจทย์ความต้องการของอาจารย์ SUKIT KUCHAISIT ที่ต้องการเห็นการทำงานสัมพันธ์กันระหว่าง Frontend (ระบบร้านสแน็คช็อป) และ Database Engine (SQL Server Management Studio) แบบเรียลไทม์
+            </p>
+
+            {/* Download Scripts Section */}
+            <div className="pt-2 border-t border-neutral-100 dark:border-neutral-800">
+              <div className="font-bold text-neutral-900 dark:text-white mb-2 flex items-center gap-2">
+                <Download className="w-4 h-4 text-[#007AFF]" />
+                <span>ไฟล์สคริปต์ T-SQL สำหรับนำไปรันใน SSMS บนเครื่องโน้ตบุ๊ก:</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <a
+                  href="/sql/database_setup_mssql.sql"
+                  download="database_setup_mssql.sql"
+                  className="p-3 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900/60 hover:bg-blue-50/50 block transition-colors"
+                >
+                  <div className="font-bold text-[#007AFF] flex items-center justify-between">
+                    <span>1. database_setup_mssql.sql</span>
+                    <Download className="w-3.5 h-3.5" />
+                  </div>
+                  <p className="text-[11px] text-neutral-500 mt-1">
+                    สคริปต์ DDL: สร้างฐานข้อมูล SnackShopDB, 10 ตารางตาม ER Peter Chen, PK, FK, CHECK constraints
+                  </p>
+                </a>
+
+                <a
+                  href="/sql/seed_data_mssql.sql"
+                  download="seed_data_mssql.sql"
+                  className="p-3 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-900/60 hover:bg-blue-50/50 block transition-colors"
+                >
+                  <div className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center justify-between">
+                    <span>2. seed_data_mssql.sql</span>
+                    <Download className="w-3.5 h-3.5" />
+                  </div>
+                  <p className="text-[11px] text-neutral-500 mt-1">
+                    สคริปต์ DML: บรรจุข้อมูลสินค้าขนม 14 รายการ, ผู้ขาย 3 ราย, ใบสั่งซื้อ, ใบส่งของเริ่มต้น
+                  </p>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          {/* 5-Step Setup Checklist */}
+          <div className="p-5 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 bg-[#FFFFFF] dark:bg-[#1C1C1E] shadow-xs space-y-4">
+            <h4 className="font-bold text-sm text-neutral-900 dark:text-white flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-500" />
+              <span>5 ขั้นตอนการจัดเตรียมโน้ตบุ๊กเพื่อนำเสนอต่อหน้าอาจารย์:</span>
+            </h4>
+
+            <div className="space-y-3">
+              <div className="p-3 rounded-xl bg-neutral-50 dark:bg-neutral-900/60 border border-neutral-100 dark:border-neutral-800 space-y-1">
+                <div className="font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-full bg-blue-500 text-white flex items-center justify-center text-[10px]">1</span>
+                  <span>ติดตั้ง SQL Server และ SSMS บน Windows</span>
+                </div>
+                <p className="text-[11px] text-neutral-600 dark:text-neutral-400 pl-7 leading-relaxed">
+                  ดาวน์โหลด <strong>SQL Server 2022 Developer Edition</strong> และ <strong>SSMS 20</strong> ตั้งรหัสผ่าน System Administrator (<code>sa</code>) และเลือก Mixed Mode Authentication
+                </p>
+              </div>
+
+              <div className="p-3 rounded-xl bg-neutral-50 dark:bg-neutral-900/60 border border-neutral-100 dark:border-neutral-800 space-y-1">
+                <div className="font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-full bg-blue-500 text-white flex items-center justify-center text-[10px]">2</span>
+                  <span>รันสคริปต์สร้าง 10 ตารางใน SSMS</span>
+                </div>
+                <p className="text-[11px] text-neutral-600 dark:text-neutral-400 pl-7 leading-relaxed">
+                  เปิด SSMS เชื่อมต่อเข้า <code>localhost</code> แล้วเปิดไฟล์ <code>database_setup_mssql.sql</code> กด <strong>Execute (F5)</strong> จากนั้นตามด้วย <code>seed_data_mssql.sql</code>
+                </p>
+              </div>
+
+              <div className="p-3 rounded-xl bg-neutral-50 dark:bg-neutral-900/60 border border-neutral-100 dark:border-neutral-800 space-y-1">
+                <div className="font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-full bg-blue-500 text-white flex items-center justify-center text-[10px]">3</span>
+                  <span>การจัดหน้าจอแบ่ง 2 ฝั่ง (Split Screen)</span>
+                </div>
+                <p className="text-[11px] text-neutral-600 dark:text-neutral-400 pl-7 leading-relaxed">
+                  เปิดเบราว์เซอร์หน้าเว็บแอปไว้ที่หน้าต่างหนึ่ง แล้วกดปุ่ม <strong>Windows Key + ลูกศรซ้าย</strong> (Snap to Left) และเปิดโปรแกรม SSMS แล้วกดปุ่ม <strong>Windows Key + ลูกศรขวา</strong> (Snap to Right)
+                </p>
+              </div>
+
+              <div className="p-3 rounded-xl bg-neutral-50 dark:bg-neutral-900/60 border border-neutral-100 dark:border-neutral-800 space-y-1">
+                <div className="font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-full bg-blue-500 text-white flex items-center justify-center text-[10px]">4</span>
+                  <span>การเตรียม Query รอไว้ใน SSMS</span>
+                </div>
+                <p className="text-[11px] text-neutral-600 dark:text-neutral-400 pl-7 leading-relaxed">
+                  ใน SSMS เปิดแท็บ Query พิมพ์คำสั่ง <code>SELECT * FROM dbo.PRODUCT ORDER BY stock_qty ASC;</code> และ <code>SELECT * FROM dbo.SALES ORDER BY receipt_no DESC;</code> รอไว้
+                </p>
+              </div>
+
+              <div className="p-3 rounded-xl bg-neutral-50 dark:bg-neutral-900/60 border border-neutral-100 dark:border-neutral-800 space-y-1">
+                <div className="font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                  <span className="w-5 h-5 rounded-full bg-blue-500 text-white flex items-center justify-center text-[10px]">5</span>
+                  <span>การใช้โหมดจำลอง 2 จอในเว็บ (Built-in Dual Demo)</span>
+                </div>
+                <p className="text-[11px] text-neutral-600 dark:text-neutral-400 pl-7 leading-relaxed">
+                  หากนำเสนอผ่านโปรเจกเตอร์หรือเครื่องที่ไม่มี SSMS สามารถคลิกเมนู <strong>"สาธิต 2 จอ (Live Demo)"</strong> ในเว็บแอปได้ทันที จะมีหน้าต่างจำลอง SSMS 20.x พร้อม Object Explorer และสตรีม T-SQL สดให้เห็นแบบเดียวกัน 100%
+                </p>
               </div>
             </div>
           </div>

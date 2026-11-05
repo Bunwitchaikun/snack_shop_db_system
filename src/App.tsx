@@ -11,6 +11,7 @@ import { ReportsView } from './components/reports/ReportsView';
 import { DbmsLabView } from './components/dbms/DbmsLabView';
 import { DatabaseStructureView } from './components/structure/DatabaseStructureView';
 import { PresentationGuideView } from './components/presentation/PresentationGuideView';
+import { DualPresentationView } from './components/presentation/DualPresentationView';
 import { MssqlMigrationModal } from './components/mssql/MssqlMigrationModal';
 
 export default function App() {
@@ -21,6 +22,8 @@ export default function App() {
     switch (currentPage) {
       case 'dashboard':
         return <DashboardView onNavigate={(p) => setCurrentPage(p)} />;
+      case 'dual_presentation':
+        return <DualPresentationView />;
       case 'products':
         return <ProductsView />;
       case 'suppliers':
