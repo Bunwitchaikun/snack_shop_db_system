@@ -1,0 +1,6 @@
+{
+  "name": "Snack Shop — Database Management System",
+  "description": "CS430 DBMS retail management platform with real SQLite/D1 relational database, atomic transactions, interactive Peter Chen ER diagram, and dedicated DBMS Laboratory.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

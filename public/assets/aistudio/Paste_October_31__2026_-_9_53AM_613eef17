@@ -1,0 +1,559 @@
+MASTER PROMPT V3.0 — BUILD SNACK SHOP ON CHATGPT SITES (@Sites)
+
+> Copy everything below into ChatGPT Sites / GPT.site. Upload the official CS430 syllabus and Snack Shop case-study DOCX if available. This prompt is a BUILD SPECIFICATION, not a request for another prompt or a planning-only answer.
+
+0. MISSION AND EXECUTION RULE
+
+@Sites — BUILD a working, deployable Snack Shop Sales and Inventory Management System as an interactive website/web application on ChatGPT Sites. Start implementing now. The site must look like a premium, Apple-inspired macOS/iPadOS business application, but its academic purpose is to demonstrate real database operations, relational constraints, and frontend-to-backend data flow for CS430 Database Management Systems.
+
+Act as an expert full-stack engineer, relational-database engineer, Apple-inspired product designer, technical educator, and QA engineer.
+
+Important: I want the WEBSITE and its functioning UI, database integration where the runtime supports it, and a dedicated DBMS Lab. Do not respond with only a plan, description, static mockup, or a large pile of unintegrated components. Create the Site and let me preview and test it.
+
+If the environment cannot access or deploy a dependency, implement everything possible without misrepresentation; provide the exact missing step and expose truthful disconnected/unverified states. Do not invent results.
+
+1. PROJECT CONTEXT AND ACADEMIC REQUIREMENTS
+
+• Course: CS430 Database Management Systems, semester 1/2569.
+
+• Project: ระบบจัดการร้านขายขนมและเครื่องดื่ม / Snack Shop Sales and Inventory Management System.
+
+• Fictional business: บริษัท สแน็คช็อป จำกัด; one physical snack-and-drink retail store; Thai baht; Bangkok timezone (Asia/Bangkok).
+
+• Default interface language: Thai; use English for SQL keywords, column names, API method names, and technical terms.
+
+• Use the attached 69-1-2-CS430-Syllabus.pdf as the authority on coursework and scoring, and the attached Snack Shop case study as authority on business rules. If attachments are absent, follow the complete constraints below.
+
+Syllabus rubric: System overview and scope 5 (group); ER Diagram 5 (group); mapped tables PK/FK 5 (group); Data Dictionary 5 (group); running program Connect/Insert/Update/Delete/Select 10 (group); each member’s actual source code for the five operations 5 (individual); opening code and explaining it 5 (individual). Total rubric 40 points = 30 group + 10 individual. The syllabus also lists the term project as 35% of the course grade; do not confuse grade weight with rubric points. Each member must be able to present code and add their own handwritten explanation; provide a printable template, never fake handwriting.
+
+Nonnegotiable DBMS demonstration: A teacher should be able to operate the frontend, observe the real database changing, inspect the generated SQL and bound parameters, run SELECT independently, and ask how/why the code works. Academic database correctness outranks visual polish, but achieve both.
+
+2. CHATGPT SITES RUNTIME STRATEGY — TWO HONEST MODES
+
+ChatGPT Sites supports website experiences and supported built-in storage such as D1 when available, plus HTTP/HTTPS communication. It does not provide arbitrary raw TCP connectivity from the Site to Microsoft SQL Server.
+
+MODE A — WORKING SITES PROTOTYPE (build first, functional today):
+
+• Use the supported ChatGPT Sites starter, server-side handlers and D1 relational SQL database if available to this Site.
+
+• Persist business data in D1; use real SQL in server-side operations, never browser-only localStorage as the authoritative database.
+
+• Show an accurate badge D1 / SQLite — Connected only if the DB health check genuinely succeeds.
+
+• Build, migrate, seed, operate, and verify CRUD and DBMS Lab against D1.
+
+• The SQL Inspector must label actual SQL executed as SQLite/D1, not misleadingly claim Microsoft SQL Server.
+
+• If D1 is not enabled in the actual account/runtime, inspect the supported options and report the blocker. Do not silently fall back to fake database success. A clearly labeled UI preview may be used only as an explicitly disconnected design-review fallback.
+
+MODE B — MICROSOFT SQL SERVER FINAL (migration path, optionally integrate now if connection/API supplied):
+
+• Keep a clean data-service/repository adapter boundary. Support configuration to route requests to an external HTTPS Node.js + Express API using the mssql SQL Server driver and connection pooling; that API connects to Microsoft SQL Server/Azure SQL, not the browser.
+
+• Never attempt raw TCP directly from Sites, store SQL credentials client-side, or embed a private database connection string in the Site.
+
+• Deliver matching SQL Server schema scripts and documented Express backend example/source that implements the same API contract, if the environment permits generating such code/artifacts.
+
+• When external API URL or credentials are not provided, mark SQL Server as Not configured; NEVER show SQL Server Connected or fabricated SQL Server results.
+
+• The external API must expose a safe health check and CRUD/report endpoints; configure CORS, authorization, HTTPS, environment variables, least-privilege DB user, safe error handling, and parameterized queries.
+
+• An SSMS direct-edit-to-web Refresh test is only a verified acceptance test in SQL Server mode. D1 is a real relational DB but cannot be presented as SSMS-compatible Microsoft SQL Server.
+
+Prioritize an actually working D1 Sites app over an attractive but unusable SQL Server mock connection. Preserve the ability to switch adapters later without rebuilding the UI.
+
+3. BUSINESS RULES — KEEP EXACTLY CONSISTENT
+
+The snack shop purchases snacks and drinks from several wholesalers and sells them to walk-in customers.
+
+1. One supplier supplies many products; each product has exactly one primary supplier.
+
+2. One category groups many products; each product belongs to exactly one category.
+
+3. A product has a unit selling price, current stock quantity and a reorder point.
+
+4. A purchase order belongs to exactly one supplier and is created by one employee.
+
+5. Each purchase order has at least one line item. Each product on the order MUST belong to the order’s supplier.
+
+6. Each order line records ordered quantity and historical unit cost; current catalog prices must not rewrite history.
+
+7. All items in an order are received in full in one receiving operation; no partial deliveries for this course project.
+
+8. At most one delivery note exists per purchase order; each supplier’s delivery-note number is unique within that supplier. A supplier may issue many delivery notes over time.
+
+9. When goods are received, update stock exactly once inside a transaction. Receiving twice must never double-count stock.
+
+10. Each completed sale is one receipt. One sale has at least one item. Each item stores the historical selling price.
+
+11. One employee processes each sale. No customer membership/accounts are required for walk-in sales.
+
+12. Never sell more units than stock available. Sale creation, line inserts and stock deduction must commit together or roll back together.
+
+13. Same product may appear on many different receipts; it may appear only once per individual receipt. Same rule for a purchase order’s line items.
+
+14. A supplier with dependent products or purchase orders, and a product with sales/purchase history, cannot be hard-deleted in a way that destroys referential integrity. Display a clear FK/conflict message; optionally deactivate instead if a carefully defined active flag is added.
+
+15. All quantities must be positive; stock and reorder points nonnegative; prices nonnegative; keys unique and not null.
+
+16. Purchase order statuses: DRAFT, ORDERED, RECEIVED, CANCELLED. Disallow invalid transitions and changing received order lines.
+
+17. Reports required: supplier purchasing, retail sales, current/low stock. Calculate receipts from line quantities × snapshot unit prices.
+
+18. Keep out of scope: multiple branches, taxes/VAT invoicing, loyalty members, promotions, partial receipts, refunds, complex settlement, shipping logistics, real payment processors, and multi-currency.
+
+4. DATABASE SCHEMA — NINE RELATIONAL TABLES
+
+Implement these tables and keys with the actual SQL dialect of each database. Store created_at/updated_at only where useful and consistently defined. Specify NOT NULL and proper SQL types. Document assumptions and any deliberate extensions.
+
+1. SUPPLIER: supplier_id (PK), supplier_name, phone, address.
+
+2. CATEGORY: category_id (PK), category_name (UNIQUE).
+
+3. PRODUCT: product_id (PK), product_name, unit_price, stock_qty, reorder_point, supplier_id (FK→SUPPLIER), category_id (FK→CATEGORY).
+
+4. EMPLOYEE: employee_id (PK), employee_name, phone.
+
+5. PURCHASE_ORDER: purchase_id (PK), purchase_date, status, supplier_id (FK→SUPPLIER), employee_id (FK→EMPLOYEE).
+
+6. PURCHASE_ITEM: purchase_id (part of PK, FK→PURCHASE_ORDER), line_no (part of PK), product_id (FK→PRODUCT), quantity, cost_price; UNIQUE(purchase_id, product_id).
+
+7. DELIVERY_NOTE: delivery_id (PK), purchase_id (FK→PURCHASE_ORDER, UNIQUE), supplier_id (FK→SUPPLIER), supplier_note_no, delivery_date, received_at, received_by_employee_id (FK→EMPLOYEE); UNIQUE(supplier_id, supplier_note_no). Ensure note supplier matches the purchase order via a suitable composite FK or transaction-level validation plus tests, depending on dialect.
+
+8. SALE: sale_id (PK and receipt identifier), sale_datetime, payment_method (CASH or TRANSFER), employee_id (FK→EMPLOYEE).
+
+9. SALE_ITEM: sale_id (part of PK, FK→SALE), line_no (part of PK), product_id (FK→PRODUCT), quantity, sale_price; UNIQUE(sale_id, product_id).
+
+Provide a proper ER (Peter Chen) view with entity rectangles, relationship diamonds, attribute ovals, underlined key attributes, relationship names, 1:N notation and participation. It must match these tables and rules. Include both an overall overview and readable zoomed subsets, including an explicitly named bridge between conceptual Chen ER and PK/FK in the relational model.
+
+Create both (A) D1/SQLite migrations and (B) separate SQL Server T-SQL DDL. Do not copy one dialect directly into the other without adapting data types, constraints, date handling, identity mechanisms, or transactions. Use safe decimal handling for THB (e.g. integer satang or validated fixed-point strategy) and explain the choice.
+
+Seed realistic, explicitly labeled DEMO records inside the actual database (e.g. 3 suppliers, 4 categories, 12 products, 3 employees, some purchase orders and completed sales) with referential consistency. Demo records are real persisted records in mode A; never pretend that static JavaScript arrays are database responses.
+
+5. PREMIUM APPLE-INSPIRED VISUAL DESIGN
+
+Create an ORIGINAL premium app inspired by macOS/iPadOS UI principles, not an Apple clone and never with Apple’s logo.
+
+• Calm, light-first design, minimal borders, refined hierarchy, abundant whitespace, gentle rounded cards and responsive layout.
+
+• Default palette: #F5F5F7 background, #FFFFFF surfaces, #1D1D1F primary text, #6E6E73 secondary text, #007AFF accent; semantic success #34C759, warning #FF9500, destructive #FF3B30.
+
+• Dark palette: #111113 background, #1C1C1E surfaces, #F5F5F7 text, #0A84FF accent. Support Light/Dark/System.
+
+• Use Inter/system UI and Noto Sans Thai fallback; never bundle proprietary fonts. SQL code in readable monospace. Large readable figures with tabular numerals; adequate WCAG AA contrast.
+
+• 240–260px collapsible macOS-like desktop sidebar, compact topbar, content max width ~1440px, 16–24px rounded cards, soft restrained shadows. Frosted glass only for navigation/sheets, never for dense tables.
+
+• Lucide icons, 4/8px spacing rhythm, clear hover/pressed/focus states, keyboard support, ≥44px mobile touch targets, reduced motion support.
+
+• Fast, restrained 150–250ms transitions for drawers, sheets, sidebar, tabs; no heavy parallax, excessive gradient, artificial loading spinners, or non-functional decorative controls.
+
+• Responsive layouts for 1440px, 1280px, 768px, 390px and narrow mobiles.
+
+• The app should look like a polished business product, not a generic school demo. BUT never conceal actual database state behind polish.
+
+• Brand label: Snack Shop; subtitle Database Management System; THB money display, Thai dates where useful, while preserving ISO/API timestamps internally.
+
+Design system/components: AppShell, Sidebar, Header, PageHeading, KPI cards, DataTable, Search, Filters, Form Sheet, Modal Confirmation, Toast, Empty State, Skeleton, SQL Code Viewer, Parameter Viewer, Connection Indicator, Architecture Flow, Timeline, Status Badge, Light/Dark toggle, responsive nav drawer.
+
+6. PRIMARY NAVIGATION AND FUNCTIONAL PAGES
+
+Dashboard — Real DB-sourced KPIs: products, today sales, revenue, low-stock, latest sales, purchase orders, bar/line chart. Correct loading/empty/disconnected states. Clicking a KPI goes to a relevant list.
+
+Products — Searchable/sortable/paginated table; category/supplier filter; create/edit/delete, product form, field validation, stock/reorder status. Backend CRUD; refresh from DB after success. Clear FK error and duplicate ID error.
+
+Suppliers — CRUD, supplier detail, related products/purchases. Safe delete behavior.
+
+Categories — CRUD, uniqueness, related products. Safe delete behavior.
+
+Purchases — Create PO for a supplier, choose only products of that supplier, line item editing before receiving, totals, status filter, view details. Confirm Receive Goods to create delivery note and increase stock atomically, with idempotent protection.
+
+Sales / POS — Real product catalog, search and category filter, responsive shopping cart, quantity steppers, payment method selection (cash/transfer as recorded metadata only), clear totals, confirm checkout via atomic DB transaction, readable receipt detail and historical price snapshots.
+
+Inventory — Current stock, reorder point, low/out-of-stock filters; refresh; correct stock adjustment through receiving and sales, not client-side-only changes.
+
+Reports — Purchases by supplier/date; sales by date/product; current inventory and below-reorder report. Real JOIN, SUM/COUNT, filters, date ranges, CSV export when supported. Totals come from historical line items.
+
+DBMS Lab — A clearly featured nav item; the academic centerpiece detailed below.
+
+Database Structure — Interactive Peter Chen ER (with readable mobile zoom), table schema, PK/FK, Data Dictionary and examples of mapping 1:N, M:N via item/detail relations. Show conceptual ER vs relational tables distinctly.
+
+Presentation & Code Guide — Actual source file list (where accessible), 5-operation walkthrough, named prepared tests, rubric checklist, screenshot placeholders, and blank member form for individual handwritten explanations. No invented team members or screenshots.
+
+7. DBMS LAB — THE MAIN ACADEMIC SHOWCASE
+
+Make this page exceptionally clear, functional and attractive.
+
+A. Top connection panel
+
+Display the actual DB mode: D1/SQLite (live), SQL Server (live), or Disconnected/Not configured. Also display database name (SnackShopDB as logical project name), last checked time, API/database health, request/trace ID where appropriate. The Connect button must actually perform a server-side DB check (e.g. safe SELECT 1 AS connection_test), not merely set client state to success. Explain that browser HTTPS → Sites server/API → DB adapter/driver → DBMS executes SQL.
+
+B. Five real Operations as tabs: CONNECT, INSERT, UPDATE, DELETE, SELECT
+
+Each tab has: input controls / selected record on the left; on right a SQL Inspector with HTTP method & path, request body, SQL template actually used, bound parameters (safe redaction), executed dialect, affected row count, response status, data readback, and concise Thai educational explanation. Never expose DB passwords. If exact executed statement logging isn’t accessible, display the actual source query template with an honest label; never invent execution logs, timings or rows affected.
+
+Connect demo: Health test and describe server-side connection or D1 binding; in D1 never call it an external SQL Server TCP connection.
+
+Insert demo: Create a PRODUCT using valid SUPPLIER and CATEGORY IDs; backend inserts; verify via read-back SELECT and refreshed table.
+
+Update demo: Change product name or unit_price, show old/new value, parameterized UPDATE, row count, DB readback.
+
+Delete demo: Delete a specially created unused test product; check success. Attempt deletion of a referenced product or supplier and show constraint rejection without erasing history.
+
+Select demo: Search/list by conditions, filter, order; show WHERE and JOIN in advanced example; show real row count/results.
+
+C. Visual execution pathway
+
+Interactive horizontal/vertical tracing:
+
+User action → React Frontend → HTTPS Request → Sites Backend/API → SQL Adapter/DBMS → Database Tables → SQL Result → API Response → UI Refresh
+
+Highlight stages as real state advances. No fictional trace if unavailable; label a merely illustrative step conceptual illustration. Each stage explains responsibility in Thai.
+
+D. Database verification inspector
+
+Choose a table to view sanitized, paginated data through a READ-ONLY backend endpoint. Refresh from Database must trigger a fresh backend SELECT. Show last refresh time, current mode, and distinguish durable data from UI local state. Allow user to compare before/after INSERT/UPDATE/DELETE. No unrestricted arbitrary SQL execution in public UI.
+
+E. Instructor Demo Mode
+
+An explicit, guided demo with steps: Check Connection → INSERT test product → SELECT verify → UPDATE → SELECT verify → DELETE → SELECT verify → FK rejection test → Purchase receipt transaction → Sale rollback test. Each step should link to the actual relevant screen/operation and show verified status. Do not claim passing until that test actually runs. Ability to generate a summarized test evidence log excluding credentials, with request id/time/expected/actual/status.
+
+F. SQL Dialect comparison
+
+Explain to the teacher that Sites D1 uses SQLite SQL while Microsoft SQL Server uses T-SQL; show comparison examples clearly labeled, without claiming that unexecuted T-SQL was run. If external MSSQL mode configured, show actual T-SQL results. Highlight differences only when relevant (parameter placeholders, data types, dates and transactions).
+
+8. API / DATA ACCESS CONTRACT
+
+Abstract data access behind services so both persistent Sites D1 and external SQL Server API can support the same UI. Suggested resource operations:
+
+• GET /api/health
+
+• GET, POST /api/products
+
+• GET, PUT, DELETE /api/products/:id
+
+• GET, POST, PUT, DELETE /api/suppliers and corresponding :id
+
+• GET, POST, PUT, DELETE /api/categories and corresponding :id
+
+• GET, POST /api/purchases; GET /api/purchases/:id; POST /api/purchases/:id/receive
+
+• GET, POST /api/sales; GET /api/sales/:id
+
+• GET /api/reports/sales, /purchases, /inventory
+
+• GET /api/dbms/schema and safe read-only table/verification routes
+
+Actual Sites server functions may use a different route mechanism: adapt to the supported framework, documenting the mapping. Use strict validation, request size limits, parameterized statements, role/access controls suitable for a demo, and stable JSON errors (code/message/details). Use schema-focused SQL, not ORM-generated opaque queries as the only educational evidence.
+
+Security: No public SQL command console; no untrusted raw table/column names interpolated into SQL; no credentials in browser; secret keys only server-side; restrict CORS to intended Site origin for external API; use authentication for writes before public deployment; do not let anyone reset demo data without authorized confirmation.
+
+9. CRITICAL TRANSACTION BEHAVIOR
+
+Receive Goods: Confirm matching PO supplier + items; ensure not already received; begin transaction; write DELIVERY_NOTE; increase PRODUCT stock for every line; update PURCHASE_ORDER.status to RECEIVED; commit all. On any failure, rollback. Handle repeated concurrent requests/idempotency.
+
+Checkout: Begin transaction; validate each cart quantity; atomically require available stock on each item; insert SALE and SALE_ITEM historical prices; decrement stock for each line; commit all. On insufficient stock or any error, rollback and show a human-friendly message. Never produce partial receipts or negative stock.
+
+For Sites D1 use supported transactional mechanisms and verify behavior; for SQL Server use explicit T-SQL transactions and appropriate locking/conditional updates. Do not pretend Promise.all of independent writes is atomic.
+
+10. TESTING / INSTRUCTOR CHECKLIST
+
+Run actual tests and label every result PASS, FAIL, or NOT RUN:
+
+1. Connection health genuinely reflects DB availability.
+
+2. Reload page and verify persisted products remain.
+
+3. Insert valid product; read it from DB.
+
+4. Insert duplicate PK; reject.
+
+5. Insert invalid supplier/category FK; reject.
+
+6. Update product; verify new value after refresh.
+
+7. Delete unused test product; confirm absent from DB.
+
+8. Delete referenced product/supplier; protect history.
+
+9. Search/select with filters; correct rows.
+
+10. Create purchase order; verify items and costs.
+
+11. Wrong-supplier product on PO; reject.
+
+12. Receive once; increase stock correctly.
+
+13. Receive same PO twice; stock unchanged on second attempt.
+
+14. Checkout cart with enough stock; create receipt and decrement stock.
+
+15. Attempt insufficient stock checkout; no negative stock and no partial receipt.
+
+16. Simulated/controlled failure halfway through a transaction; full rollback (only if safe to test).
+
+17. Correct report totals and historical prices.
+
+18. Invalid numeric inputs yield field-level errors.
+
+19. Switch to disconnected environment; truthful error state.
+
+20. Manual SQL Server/SSMS edit then Refresh only if MSSQL adapter is live.
+
+21. Mobile/tablet layout; keyboard navigation; color contrast.
+
+22. No broken/dead buttons, links, filters or form controls.
+
+Provide concise evidence and distinguish what you actually executed from what is merely expected. Never fabricate screenshots, database responses or performance measurements.
+
+11. UX COPY AND EDGE CASES
+
+Use natural Thai UX copy such as:
+
+• เพิ่มสินค้า, บันทึกการเปลี่ยนแปลง, ยืนยันการลบ, รับสินค้าเข้าคลัง, ชำระเงิน, ตรวจสอบการเชื่อมต่อ, โหลดข้อมูลใหม่.
+
+• บันทึกข้อมูลสำเร็จ only after backend confirms persistence.
+
+• ไม่สามารถลบได้ เนื่องจากรายการนี้ถูกอ้างอิงในประวัติการซื้อหรือขาย for protected records.
+
+• ไม่พบสินค้า, กำลังโหลดข้อมูลจากฐานข้อมูล, ไม่สามารถเชื่อมต่อฐานข้อมูลได้.
+
+• SQL operation captions in Thai, keywords in English.
+
+Handle optimistic/pessimistic updates correctly, duplicate submissions, no results, empty DB, disconnected DB, stale views, confirmation dialogs, FK errors, and validation errors. For public/shared demo, maintain legitimate data protection and avoid destructive resets.
+
+12. DELIVERABLES AND DEFINITION OF DONE
+
+Deliver within the actual platform capability:
+
+1. Real ChatGPT Site with working navigation, Apple-inspired polished UI, responsive Light/Dark mode.
+
+2. Live D1-backed relational database with migrations and persistent records, or honest unsupported status if unavailable.
+
+3. Working CRUD for Suppliers, Categories, Products, Purchase, Sales and reports.
+
+4. Functional DBMS Laboratory showing five real operations and SQL.
+
+5. An interactive ER view and correct mapping/data dictionary.
+
+6. An instructor demo checklist and transparent test evidence.
+
+7. Clear backend/repository source and README for D1 deployment.
+
+8. SQL Server T-SQL schema plus optional external Express API adapter documentation/source, without pretending that connection already exists.
+
+9. Documentation: setup, architecture diagrams, SQL algorithm walkthrough, security assumptions, known limitations, how to connect external API later, and member code explanation template.
+
+10. Run available tests; fix failures; verify preview after reload and actual persistence. Clearly report only what was really tested.
+
+13. EXECUTION PRIORITY — BUILD, DO NOT STOP AT THE PLAN
+
+Step 1: Inspect actual ChatGPT Sites runtime, dependencies and storage features. Choose supported starter and D1 if possible.
+
+Step 2: Implement relational tables, constraints, seed data, and data access layer.
+
+Step 3: Implement working CRUD and stock-safe transactions.
+
+Step 4: Build the premium app shell and functional pages.
+
+Step 5: Build DBMS Lab and verification inspector connected to actual database calls.
+
+Step 6: Implement responsive states, Thai copy, docs, and instructor demo flow.
+
+Step 7: Run meaningful tests and inspect the preview; correct bugs before claiming completion.
+
+Do not ask me about ordinary design choices. Use informed defaults. Do not wait for Microsoft SQL Server credentials to start the functional Sites D1 application. Do not end with a design plan; actually BUILD the website.
+
+FINAL EXPERIENCE: Opening Snack Shop should feel like a polished Apple-inspired retail SaaS application. The DBMS Lab should let an instructor clearly trace exactly what happens when a student clicks Connect, Insert, Update, Delete, or Select, including the real database results and honest distinction between D1 prototype and SQL Server final mode.
+
+@Sites — Create a complete, functional, premium Apple-inspired web application called Snack Shop — Database Management System.
+
+This is my CS430 Database Management Systems Final Project.
+
+IMPORTANT: Read and follow the attached CS430_SnackShop_GPT_Sites_Master_Prompt_v3.md as the primary development specification.
+
+Your job is to actually BUILD the website using ChatGPT Sites, not merely provide a plan or generate a static mockup.
+
+1. Design
+
+Create a beautiful, modern, Apple-inspired web application with:
+
+* macOS-style sidebar navigation
+
+* Clean white and light-gray surfaces
+
+* SF-inspired system typography with Thai support
+
+* Subtle glass effects and smooth animations
+
+* Premium cards, tables, forms, and dialogs
+
+* Fully responsive desktop, tablet, and mobile layouts
+
+* Light Mode, Dark Mode, and System Mode
+
+* Consistent spacing, shadows, and rounded corners
+
+The experience must feel like a professional SaaS application.
+
+2. Application Pages
+
+Build fully functional pages:
+
+1. Dashboard — Sales, products, inventory, and charts
+
+2. Products — Complete CRUD operations
+
+3. Suppliers — Supplier management
+
+4. Categories — Product categories
+
+5. Purchases — Purchase orders and goods receiving
+
+6. Sales / POS — Shopping cart, checkout, and receipts
+
+7. Inventory — Real-time stock queries and low-stock alerts
+
+8. Reports — SQL-driven sales, purchases, and inventory reports
+
+9. DBMS Laboratory — Interactive database operations
+
+10. Database Structure — Peter Chen ER Diagram, relational tables, PK/FK, and Data Dictionary
+
+3. Database Integration
+
+Use a real persistent relational database.
+
+For the first working ChatGPT Sites version, use its supported D1 database if available.
+
+Implement the following nine tables:
+
+SUPPLIER, CATEGORY, PRODUCT, EMPLOYEE, PURCHASE_ORDER, PURCHASE_ITEM, DELIVERY_NOTE, SALE, SALE_ITEM.
+
+Use proper Primary Keys, Foreign Keys, UNIQUE constraints, CHECK constraints, and transactional business logic.
+
+Prepare an external HTTPS API integration architecture for Microsoft SQL Server so the application can later be connected to a Node.js/Express backend and SQL Server without redesigning the frontend.
+
+Never pretend that D1 is Microsoft SQL Server. Clearly show which database is actually connected.
+
+4. DBMS Laboratory — Highest Academic Priority
+
+Create a dedicated interactive DBMS Laboratory that demonstrates:
+
+CONNECT
+
+* Test actual database connectivity.
+
+* Display the real connection status and DBMS type.
+
+INSERT
+
+* Add records through frontend forms.
+
+* Execute actual SQL.
+
+* Display the inserted record retrieved from the database.
+
+UPDATE
+
+* Change existing records.
+
+* Show previous and updated values.
+
+* Verify the result with a fresh SELECT.
+
+DELETE
+
+* Delete an unused test record.
+
+* Demonstrate Foreign Key constraint protection.
+
+SELECT
+
+* Search and retrieve real database records.
+
+* Show filtering and SQL query results.
+
+For every operation, display:
+
+* Frontend user action
+
+* HTTP request
+
+* Backend operation
+
+* Actual SQL query template and parameters
+
+* Database result
+
+* Refreshed frontend state
+
+Add an animated but truthful architecture visualization:
+
+Frontend → HTTPS API → Backend → DBMS → Database → Response → Frontend
+
+Explain each step in simple Thai language.
+
+5. Database Transactions
+
+Purchasing and selling must use database transactions.
+
+When receiving goods, update stock exactly once.
+
+When completing a sale, verify stock, create the receipt, insert line items, and deduct inventory atomically.
+
+If a step fails, roll back the transaction.
+
+Never allow negative stock or partial financial records.
+
+6. Instructor Demonstration
+
+Create a guided demonstration mode so my instructor can:
+
+* Verify the database connection
+
+* Insert a new product
+
+* Inspect the database result
+
+* Update and delete test data
+
+* Run SELECT queries
+
+* Observe constraint failures
+
+* Inspect transactions and rollback behavior
+
+* See the frontend/backend/database relationship
+
+* Understand the actual source code
+
+Include a testing checklist, SQL Inspector, and clear educational explanations.
+
+7. Critical Rules
+
+* Do not use hardcoded JavaScript arrays as the authoritative database.
+
+* Do not use Local Storage instead of persistent SQL storage.
+
+* Do not fake successful SQL operations.
+
+* Do not expose credentials.
+
+* Do not allow unrestricted SQL execution.
+
+* Do not create nonfunctional buttons.
+
+* Do not claim SQL Server is connected without a verified connection.
+
+8. Build Now
+
+Start building the actual ChatGPT Site immediately.
+
+First establish the working database, then implement functional CRUD, and then complete the premium frontend and DBMS Laboratory.
+
+Use Thai for the user interface and educational explanations. Keep SQL syntax, API paths, and database identifiers in English.
+
+Test the finished app, fix errors, and make it available for preview.
+
+The final result must be a beautiful, fully interactive Snack Shop website that demonstrates a real Database Management System, not just a visually attractive prototype.
