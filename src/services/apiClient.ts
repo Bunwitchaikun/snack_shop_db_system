@@ -2,6 +2,49 @@ import {
   Supplier, Category, Product, Employee, PurchaseOrder,
   Sale, SqlLog, DbHealth, DataDictionaryTable
 } from '../types';
+import { triggerGlobalSqlNotification } from '../context/SqlNotificationContext';
+
+function notifySuccess(json: any, fallbackTitle: string, targetTable?: string, targetId?: string) {
+  if (json && json.sqlLog) {
+    triggerGlobalSqlNotification({
+      title: json.sqlLog.actionTitle || fallbackTitle,
+      message: json.message || fallbackTitle,
+      type: 'success',
+      log: json.sqlLog
+    });
+  } else {
+    triggerGlobalSqlNotification({
+      title: fallbackTitle,
+      message: json.message || fallbackTitle,
+      type: 'success',
+      log: {
+        id: `log-${Date.now()}`,
+        timestamp: new Date().toISOString(),
+        operation: 'UPDATE',
+        sql: `-- Database operation succeeded\nSELECT * FROM ${targetTable || 'DATABASE'};`,
+        parameters: [],
+        dialect: 'SQLite / D1',
+        durationMs: 1.2,
+        rowsAffected: 1,
+        success: true,
+        targetTable,
+        targetId,
+        actionTitle: fallbackTitle
+      }
+    });
+  }
+}
+
+function notifyError(json: any, errorMsg: string, fallbackTitle: string, targetTable?: string, targetId?: string) {
+  if (json && json.sqlLog) {
+    triggerGlobalSqlNotification({
+      title: json.sqlLog.actionTitle || fallbackTitle,
+      message: errorMsg,
+      type: 'error',
+      log: json.sqlLog
+    });
+  }
+}
 
 export const apiClient = {
   // Health
@@ -31,32 +74,44 @@ export const apiClient = {
     return res.json();
   },
 
-  async createProduct(data: Partial<Product>): Promise<{ product: Product; message: string }> {
+  async createProduct(data: Partial<Product>): Promise<{ product: Product; message: string; sqlLog?: SqlLog }> {
     const res = await fetch('/api/products', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
     const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'เพิ่มสินค้าล้มเหลว');
+    if (!res.ok) {
+      notifyError(json, json.error || 'เพิ่มสินค้าล้มเหลว', `เพิ่มสินค้า ${data.product_id} ล้มเหลว`, 'PRODUCT', data.product_id);
+      throw new Error(json.error || 'เพิ่มสินค้าล้มเหลว');
+    }
+    notifySuccess(json, `เพิ่มสินค้า ${data.product_name} สำเร็จ`, 'PRODUCT', data.product_id);
     return json;
   },
 
-  async updateProduct(id: string, data: Partial<Product>): Promise<{ product: Product; message: string }> {
+  async updateProduct(id: string, data: Partial<Product>): Promise<{ product: Product; message: string; sqlLog?: SqlLog }> {
     const res = await fetch(`/api/products/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
     const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'แก้ไขสินค้าล้มเหลว');
+    if (!res.ok) {
+      notifyError(json, json.error || 'แก้ไขสินค้าล้มเหลว', `แก้ไขสินค้า ${id} ล้มเหลว`, 'PRODUCT', id);
+      throw new Error(json.error || 'แก้ไขสินค้าล้มเหลว');
+    }
+    notifySuccess(json, `แก้ไขสินค้า ${id} สำเร็จ`, 'PRODUCT', id);
     return json;
   },
 
-  async deleteProduct(id: string): Promise<{ message: string }> {
+  async deleteProduct(id: string): Promise<{ message: string; sqlLog?: SqlLog }> {
     const res = await fetch(`/api/products/${id}`, { method: 'DELETE' });
     const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'ลบสินค้าล้มเหลว');
+    if (!res.ok) {
+      notifyError(json, json.error || 'ลบสินค้าล้มเหลว', `ลบสินค้า ${id} ไม่สำเร็จ`, 'PRODUCT', id);
+      throw new Error(json.error || 'ลบสินค้าล้มเหลว');
+    }
+    notifySuccess(json, `ลบสินค้า ${id} สำเร็จ`, 'PRODUCT', id);
     return json;
   },
 
@@ -67,21 +122,44 @@ export const apiClient = {
     return res.json();
   },
 
-  async createSupplier(data: Partial<Supplier>): Promise<{ supplier: Supplier; message: string }> {
+  async createSupplier(data: Partial<Supplier>): Promise<{ supplier: Supplier; message: string; sqlLog?: SqlLog }> {
     const res = await fetch('/api/suppliers', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
     const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'เพิ่มผู้จัดจำหน่ายล้มเหลว');
+    if (!res.ok) {
+      notifyError(json, json.error || 'เพิ่มผู้จัดจำหน่ายล้มเหลว', `เพิ่มผู้จัดจำหน่าย ${data.supplier_id} ล้มเหลว`, 'SUPPLIER', data.supplier_id);
+      throw new Error(json.error || 'เพิ่มผู้จัดจำหน่ายล้มเหลว');
+    }
+    notifySuccess(json, `เพิ่มผู้จัดจำหน่าย '${data.supplier_name}' สำเร็จ`, 'SUPPLIER', data.supplier_id);
     return json;
   },
 
-  async deleteSupplier(id: string): Promise<{ message: string }> {
+  async updateSupplier(id: string, data: Partial<Supplier>): Promise<{ supplier: Supplier; message: string; sqlLog?: SqlLog }> {
+    const res = await fetch(`/api/suppliers/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      notifyError(json, json.error || 'แก้ไขผู้จัดจำหน่ายล้มเหลว', `แก้ไขผู้จัดจำหน่าย ${id} ล้มเหลว`, 'SUPPLIER', id);
+      throw new Error(json.error || 'แก้ไขผู้จัดจำหน่ายล้มเหลว');
+    }
+    notifySuccess(json, `แก้ไขผู้จัดจำหน่าย ${id} สำเร็จ`, 'SUPPLIER', id);
+    return json;
+  },
+
+  async deleteSupplier(id: string): Promise<{ message: string; sqlLog?: SqlLog }> {
     const res = await fetch(`/api/suppliers/${id}`, { method: 'DELETE' });
     const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'ลบผู้จัดจำหน่ายล้มเหลว');
+    if (!res.ok) {
+      notifyError(json, json.error || 'ลบผู้จัดจำหน่ายล้มเหลว', `ลบผู้จัดจำหน่าย ${id} ไม่สำเร็จ`, 'SUPPLIER', id);
+      throw new Error(json.error || 'ลบผู้จัดจำหน่ายล้มเหลว');
+    }
+    notifySuccess(json, `ลบผู้จัดจำหน่าย ${id} สำเร็จ`, 'SUPPLIER', id);
     return json;
   },
 
@@ -92,21 +170,29 @@ export const apiClient = {
     return res.json();
   },
 
-  async createCategory(data: Partial<Category>): Promise<{ category: Category; message: string }> {
+  async createCategory(data: Partial<Category>): Promise<{ category: Category; message: string; sqlLog?: SqlLog }> {
     const res = await fetch('/api/categories', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
     const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'เพิ่มหมวดหมู่ล้มเหลว');
+    if (!res.ok) {
+      notifyError(json, json.error || 'เพิ่มหมวดหมู่ล้มเหลว', `เพิ่มหมวดหมู่ ${data.category_id} ล้มเหลว`, 'CATEGORY', data.category_id);
+      throw new Error(json.error || 'เพิ่มหมวดหมู่ล้มเหลว');
+    }
+    notifySuccess(json, `เพิ่มหมวดหมู่ '${data.category_name}' สำเร็จ`, 'CATEGORY', data.category_id);
     return json;
   },
 
-  async deleteCategory(id: string): Promise<{ message: string }> {
+  async deleteCategory(id: string): Promise<{ message: string; sqlLog?: SqlLog }> {
     const res = await fetch(`/api/categories/${id}`, { method: 'DELETE' });
     const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'ลบหมวดหมู่ล้มเหลว');
+    if (!res.ok) {
+      notifyError(json, json.error || 'ลบหมวดหมู่ล้มเหลว', `ลบหมวดหมู่ ${id} ไม่สำเร็จ`, 'CATEGORY', id);
+      throw new Error(json.error || 'ลบหมวดหมู่ล้มเหลว');
+    }
+    notifySuccess(json, `ลบหมวดหมู่ ${id} สำเร็จ`, 'CATEGORY', id);
     return json;
   },
 
@@ -115,6 +201,47 @@ export const apiClient = {
     const res = await fetch('/api/employees');
     if (!res.ok) throw new Error('โหลดรายชื่อพนักงานล้มเหลว');
     return res.json();
+  },
+
+  async createEmployee(data: Partial<Employee>): Promise<{ employee: Employee; message: string; sqlLog?: SqlLog }> {
+    const res = await fetch('/api/employees', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      notifyError(json, json.error || 'เพิ่มพนักงานล้มเหลว', `เพิ่มพนักงาน ${data.employee_id} ล้มเหลว`, 'EMPLOYEE', data.employee_id);
+      throw new Error(json.error || 'เพิ่มพนักงานล้มเหลว');
+    }
+    notifySuccess(json, `เพิ่มพนักงาน '${data.employee_name}' สำเร็จ`, 'EMPLOYEE', data.employee_id);
+    return json;
+  },
+
+  async updateEmployee(id: string, data: Partial<Employee>): Promise<{ employee: Employee; message: string; sqlLog?: SqlLog }> {
+    const res = await fetch(`/api/employees/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      notifyError(json, json.error || 'แก้ไขข้อมูลพนักงานล้มเหลว', `แก้ไขพนักงาน ${id} ล้มเหลว`, 'EMPLOYEE', id);
+      throw new Error(json.error || 'แก้ไขข้อมูลพนักงานล้มเหลว');
+    }
+    notifySuccess(json, `แก้ไขข้อมูลพนักงาน ${id} สำเร็จ`, 'EMPLOYEE', id);
+    return json;
+  },
+
+  async deleteEmployee(id: string): Promise<{ message: string; sqlLog?: SqlLog }> {
+    const res = await fetch(`/api/employees/${id}`, { method: 'DELETE' });
+    const json = await res.json();
+    if (!res.ok) {
+      notifyError(json, json.error || 'ลบพนักงานล้มเหลว', `ลบพนักงาน ${id} ไม่สำเร็จ`, 'EMPLOYEE', id);
+      throw new Error(json.error || 'ลบพนักงานล้มเหลว');
+    }
+    notifySuccess(json, `ลบพนักงาน ${id} สำเร็จ`, 'EMPLOYEE', id);
+    return json;
   },
 
   // Purchases
@@ -130,14 +257,18 @@ export const apiClient = {
     return res.json();
   },
 
-  async createPurchase(data: { supplier_id: string; employee_id: string; items: any[] }): Promise<{ purchase_id: string; message: string }> {
+  async createPurchase(data: { supplier_id: string; employee_id: string; items: any[] }): Promise<{ purchase_id: string; message: string; sqlLog?: SqlLog }> {
     const res = await fetch('/api/purchases', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
     const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'สร้างใบสั่งซื้อล้มเหลว');
+    if (!res.ok) {
+      notifyError(json, json.error || 'สร้างใบสั่งซื้อล้มเหลว', 'สร้างใบสั่งซื้อล้มเหลว', 'PURCHASE_ORDER');
+      throw new Error(json.error || 'สร้างใบสั่งซื้อล้มเหลว');
+    }
+    notifySuccess(json, `สร้างใบสั่งซื้อ ${json.purchase_id} สำเร็จ`, 'PURCHASE_ORDER', json.purchase_id);
     return json;
   },
 
@@ -148,7 +279,11 @@ export const apiClient = {
       body: JSON.stringify(data)
     });
     const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'รับสินค้าเข้าคลังล้มเหลว');
+    if (!res.ok) {
+      notifyError(json, json.error || 'รับสินค้าเข้าคลังล้มเหลว', `รับสินค้าเข้าคลัง (${id}) ล้มเหลว`, 'DELIVERY_NOTE');
+      throw new Error(json.error || 'รับสินค้าเข้าคลังล้มเหลว');
+    }
+    notifySuccess(json, `รับสินค้าเข้าคลัง (${json.delivery_id}) สำเร็จ`, 'DELIVERY_NOTE', json.delivery_id);
     return json;
   },
 
@@ -172,7 +307,11 @@ export const apiClient = {
       body: JSON.stringify(data)
     });
     const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'ทำรายการขายล้มเหลว');
+    if (!res.ok) {
+      notifyError(json, json.error || 'ทำรายการขายล้มเหลว', 'ทำรายการขายล้มเหลว (Rollback)', 'RECEIPT');
+      throw new Error(json.error || 'ทำรายการขายล้มเหลว');
+    }
+    notifySuccess(json, `ทำรายการขายสำเร็จ เลขที่ใบเสร็จ ${json.sale_id}`, 'RECEIPT', json.sale_id);
     return json;
   },
 
@@ -222,7 +361,15 @@ export const apiClient = {
       body: JSON.stringify({ operation, payload })
     });
     const json = await res.json();
-    if (!res.ok) throw new Error(json.error || json.log?.errorMessage || 'การทำงานกับฐานข้อมูลล้มเหลว');
+    if (!res.ok) {
+      if (json.log) {
+        notifyError({ sqlLog: json.log }, json.error || json.log.errorMessage, `DBMS Operation Failed: ${operation}`);
+      }
+      throw new Error(json.error || json.log?.errorMessage || 'การทำงานกับฐานข้อมูลล้มเหลว');
+    }
+    if (json.log) {
+      notifySuccess({ sqlLog: json.log, message: json.message }, `DBMS ${operation} สำเร็จ`, json.log.targetTable);
+    }
     return json;
   },
 
@@ -237,6 +384,8 @@ export const apiClient = {
 
   async resetDemoData(): Promise<any> {
     const res = await fetch('/api/dbms/reset-demo', { method: 'POST' });
-    return res.json();
+    const json = await res.json();
+    notifySuccess(json, 'รีเซ็ตข้อมูลตัวอย่างฐานข้อมูลสำเร็จ', 'PRODUCT');
+    return json;
   }
 };

@@ -231,7 +231,9 @@ apiRouter.post('/products', (req, res) => {
     // Read back fresh from DB
     const freshRecord = db.prepare('SELECT * FROM PRODUCT WHERE product_id = ?').get(params[0]);
 
-    logSqlExecution({
+    const mssqlEquivalent = `INSERT INTO dbo.PRODUCT (product_id, product_name, unit_price, stock_qty, reorder_point, supplier_id, category_id)\nVALUES ('${params[0]}', N'${params[1]}', ${params[2]}, ${params[3]}, ${params[4]}, '${params[5]}', '${params[6]}');`;
+
+    const logged = logSqlExecution({
       operation: 'INSERT',
       sql,
       parameters: params,
@@ -239,13 +241,18 @@ apiRouter.post('/products', (req, res) => {
       durationMs: duration,
       rowsAffected: result.changes,
       success: true,
-      dataReadback: freshRecord
+      dataReadback: freshRecord,
+      targetTable: 'PRODUCT',
+      targetId: String(params[0]),
+      actionTitle: `เพิ่มสินค้าใหม่ (${params[0]}: ${params[1]})`,
+      mssqlEquivalent
     });
 
     res.status(201).json({
-      message: 'เพิ่มสินค้าสำเร็จ (Product Inserted Successfully)',
+      message: `เพิ่มสินค้า '${params[1]}' สำเร็จ (Product Inserted Successfully)`,
       product: freshRecord,
-      durationMs: duration
+      durationMs: duration,
+      sqlLog: logged
     });
   } catch (err: any) {
     const duration = Math.round((performance.now() - start) * 100) / 100;
@@ -256,7 +263,7 @@ apiRouter.post('/products', (req, res) => {
       friendlyMessage = `ไม่สามารถเพิ่มสินค้าได้เนื่องจากรหัสผู้จัดจำหน่าย (${supplier_id}) หรือหมวดหมู่ (${category_id}) ไม่มีอยู่ในฐานข้อมูล (FOREIGN KEY constraint violation)`;
     }
 
-    logSqlExecution({
+    const failedLog = logSqlExecution({
       operation: 'INSERT',
       sql,
       parameters: params,
@@ -264,10 +271,13 @@ apiRouter.post('/products', (req, res) => {
       durationMs: duration,
       rowsAffected: 0,
       success: false,
-      errorMessage: friendlyMessage
+      errorMessage: friendlyMessage,
+      targetTable: 'PRODUCT',
+      targetId: String(params[0] || product_id),
+      actionTitle: `เพิ่มสินค้าใหม่ (${product_id}) ล้มเหลว`
     });
 
-    res.status(400).json({ error: friendlyMessage, raw: err.message });
+    res.status(400).json({ error: friendlyMessage, raw: err.message, sqlLog: failedLog });
   }
 });
 
@@ -302,7 +312,9 @@ apiRouter.put('/products/:id', (req, res) => {
 
     const freshRecord = db.prepare('SELECT * FROM PRODUCT WHERE product_id = ?').get(productId);
 
-    logSqlExecution({
+    const mssqlEquivalent = `UPDATE dbo.PRODUCT\nSET product_name = N'${product_name}', unit_price = ${Number(unit_price)}, stock_qty = ${Number(stock_qty)}, reorder_point = ${Number(reorder_point)},\n    supplier_id = '${supplier_id}', category_id = '${category_id}'\nWHERE product_id = '${productId}';`;
+
+    const logged = logSqlExecution({
       operation: 'UPDATE',
       sql,
       parameters: params,
@@ -310,16 +322,35 @@ apiRouter.put('/products/:id', (req, res) => {
       durationMs: duration,
       rowsAffected: result.changes,
       success: true,
-      dataReadback: freshRecord
+      dataReadback: freshRecord,
+      targetTable: 'PRODUCT',
+      targetId: productId,
+      actionTitle: `แก้ไขข้อมูลสินค้า (${productId}: ${product_name})`,
+      mssqlEquivalent
     });
 
     res.json({
-      message: 'บันทึกการเปลี่ยนแปลงสินค้าสำเร็จ',
+      message: `บันทึกการเปลี่ยนแปลงสินค้า '${product_name}' สำเร็จ`,
       product: freshRecord,
-      durationMs: duration
+      durationMs: duration,
+      sqlLog: logged
     });
   } catch (err: any) {
-    res.status(400).json({ error: err.message });
+    const duration = Math.round((performance.now() - start) * 100) / 100;
+    const failedLog = logSqlExecution({
+      operation: 'UPDATE',
+      sql,
+      parameters: params,
+      dialect: 'SQLite / D1',
+      durationMs: duration,
+      rowsAffected: 0,
+      success: false,
+      errorMessage: err.message,
+      targetTable: 'PRODUCT',
+      targetId: productId,
+      actionTitle: `แก้ไขสินค้า (${productId}) ล้มเหลว`
+    });
+    res.status(400).json({ error: err.message, sqlLog: failedLog });
   }
 });
 
@@ -337,25 +368,31 @@ apiRouter.delete('/products/:id', (req, res) => {
       return res.status(404).json({ error: `ไม่พบสินค้า ${productId} ในระบบ` });
     }
 
-    logSqlExecution({
+    const mssqlEquivalent = `DELETE FROM dbo.PRODUCT WHERE product_id = '${productId}';`;
+
+    const logged = logSqlExecution({
       operation: 'DELETE',
       sql,
       parameters: [productId],
       dialect: 'SQLite / D1',
       durationMs: duration,
       rowsAffected: result.changes,
-      success: true
+      success: true,
+      targetTable: 'PRODUCT',
+      targetId: productId,
+      actionTitle: `ลบสินค้า (${productId})`,
+      mssqlEquivalent
     });
 
-    res.json({ message: `ลบสินค้า ${productId} สำเร็จ` });
+    res.json({ message: `ลบสินค้า ${productId} สำเร็จ`, sqlLog: logged });
   } catch (err: any) {
     const duration = Math.round((performance.now() - start) * 100) / 100;
     let friendlyMessage = err.message;
     if (err.message.includes('FOREIGN KEY constraint failed')) {
-      friendlyMessage = `ไม่สามารถลบสินค้าได้ เนื่องจากสินค้านี้ถูกอ้างอิงในประวัติการสั่งซื้อ (PURCHASE_ITEM) หรือใบเสร็จขาย (SALE_ITEM) (Foreign Key Protection Rule #14)`;
+      friendlyMessage = `ไม่สามารถลบสินค้าได้ เนื่องจากสินค้านี้ถูกอ้างอิงในประวัติการสั่งซื้อ (PURCHASING) หรือใบเสร็จขาย (SALES) (Foreign Key Protection Rule #14)`;
     }
 
-    logSqlExecution({
+    const failedLog = logSqlExecution({
       operation: 'DELETE',
       sql,
       parameters: [productId],
@@ -363,10 +400,13 @@ apiRouter.delete('/products/:id', (req, res) => {
       durationMs: duration,
       rowsAffected: 0,
       success: false,
-      errorMessage: friendlyMessage
+      errorMessage: friendlyMessage,
+      targetTable: 'PRODUCT',
+      targetId: productId,
+      actionTitle: `ลบสินค้า (${productId}) ติดเงื่อนไข FK`
     });
 
-    res.status(409).json({ error: friendlyMessage });
+    res.status(409).json({ error: friendlyMessage, sqlLog: failedLog });
   }
 });
 
@@ -393,47 +433,173 @@ apiRouter.get('/suppliers', (req, res) => {
 
 apiRouter.post('/suppliers', (req, res) => {
   const { supplier_id, supplier_name, phone, address } = req.body;
+  const start = performance.now();
   if (!supplier_id || !supplier_name || !phone) {
     return res.status(400).json({ error: 'กรุณากรอกข้อมูลผู้จัดจำหน่ายให้ครบถ้วน' });
   }
 
+  const cleanId = supplier_id.trim().toUpperCase();
+  const cleanName = supplier_name.trim();
+  const cleanPhone = phone.trim();
+  const cleanAddr = address ? address.trim() : '';
+
   const sql = 'INSERT INTO SUPPLIER (supplier_id, supplier_name, phone, address) VALUES (?, ?, ?, ?)';
+  const params = [cleanId, cleanName, cleanPhone, cleanAddr];
   try {
-    db.prepare(sql).run(supplier_id.trim().toUpperCase(), supplier_name.trim(), phone.trim(), address || '');
-    const fresh = db.prepare('SELECT * FROM SUPPLIER WHERE supplier_id = ?').get(supplier_id.trim().toUpperCase());
-    res.status(201).json({ message: 'เพิ่มผู้จัดจำหน่ายสำเร็จ', supplier: fresh });
+    const stmt = db.prepare(sql);
+    const result = stmt.run(...params);
+    const duration = Math.round((performance.now() - start) * 100) / 100;
+    const fresh = db.prepare('SELECT * FROM SUPPLIER WHERE supplier_id = ?').get(cleanId);
+
+    const mssqlEquivalent = `INSERT INTO dbo.SUPPLIER (supplier_id, supplier_name, phone, address)\nVALUES ('${cleanId}', N'${cleanName}', '${cleanPhone}', N'${cleanAddr}');`;
+
+    const logged = logSqlExecution({
+      operation: 'INSERT',
+      sql,
+      parameters: params,
+      dialect: 'SQLite / D1',
+      durationMs: duration,
+      rowsAffected: result.changes,
+      success: true,
+      dataReadback: fresh,
+      targetTable: 'SUPPLIER',
+      targetId: cleanId,
+      actionTitle: `เพิ่มผู้จัดจำหน่าย (${cleanId}: ${cleanName})`,
+      mssqlEquivalent
+    });
+
+    res.status(201).json({
+      message: `เพิ่มผู้จัดจำหน่าย '${cleanName}' สำเร็จ`,
+      supplier: fresh,
+      durationMs: duration,
+      sqlLog: logged
+    });
   } catch (err: any) {
+    const duration = Math.round((performance.now() - start) * 100) / 100;
     let msg = err.message;
     if (err.message.includes('UNIQUE constraint failed')) {
-      msg = `รหัสผู้จัดจำหน่าย '${supplier_id}' ซ้ำในระบบ`;
+      msg = `รหัสผู้จัดจำหน่าย '${supplier_id}' ซ้ำในระบบ (PRIMARY KEY constraint violation)`;
     }
-    res.status(400).json({ error: msg });
+
+    const failedLog = logSqlExecution({
+      operation: 'INSERT',
+      sql,
+      parameters: params,
+      dialect: 'SQLite / D1',
+      durationMs: duration,
+      rowsAffected: 0,
+      success: false,
+      errorMessage: msg,
+      targetTable: 'SUPPLIER',
+      targetId: cleanId,
+      actionTitle: `เพิ่มผู้จัดจำหน่าย (${cleanId}) ล้มเหลว`
+    });
+
+    res.status(400).json({ error: msg, sqlLog: failedLog });
   }
 });
 
 apiRouter.put('/suppliers/:id', (req, res) => {
   const { supplier_name, phone, address } = req.body;
+  const id = req.params.id;
+  const start = performance.now();
+  const sql = 'UPDATE SUPPLIER SET supplier_name = ?, phone = ?, address = ? WHERE supplier_id = ?';
+  const params = [supplier_name ? supplier_name.trim() : '', phone ? phone.trim() : '', address ? address.trim() : '', id];
+
   try {
-    db.prepare('UPDATE SUPPLIER SET supplier_name = ?, phone = ?, address = ? WHERE supplier_id = ?')
-      .run(supplier_name, phone, address, req.params.id);
-    const fresh = db.prepare('SELECT * FROM SUPPLIER WHERE supplier_id = ?').get(req.params.id);
-    res.json({ message: 'แก้ไขข้อมูลผู้จัดจำหน่ายสำเร็จ', supplier: fresh });
+    const result = db.prepare(sql).run(...params);
+    const duration = Math.round((performance.now() - start) * 100) / 100;
+    const fresh = db.prepare('SELECT * FROM SUPPLIER WHERE supplier_id = ?').get(id);
+
+    const mssqlEquivalent = `UPDATE dbo.SUPPLIER\nSET supplier_name = N'${supplier_name}', phone = '${phone}', address = N'${address || ''}'\nWHERE supplier_id = '${id}';`;
+
+    const logged = logSqlExecution({
+      operation: 'UPDATE',
+      sql,
+      parameters: params,
+      dialect: 'SQLite / D1',
+      durationMs: duration,
+      rowsAffected: result.changes,
+      success: true,
+      dataReadback: fresh,
+      targetTable: 'SUPPLIER',
+      targetId: id,
+      actionTitle: `แก้ไขข้อมูลผู้จัดจำหน่าย (${id})`,
+      mssqlEquivalent
+    });
+
+    res.json({
+      message: `แก้ไขข้อมูลผู้จัดจำหน่าย '${supplier_name}' สำเร็จ`,
+      supplier: fresh,
+      durationMs: duration,
+      sqlLog: logged
+    });
   } catch (err: any) {
-    res.status(400).json({ error: err.message });
+    const duration = Math.round((performance.now() - start) * 100) / 100;
+    const failedLog = logSqlExecution({
+      operation: 'UPDATE',
+      sql,
+      parameters: params,
+      dialect: 'SQLite / D1',
+      durationMs: duration,
+      rowsAffected: 0,
+      success: false,
+      errorMessage: err.message,
+      targetTable: 'SUPPLIER',
+      targetId: id,
+      actionTitle: `แก้ไขผู้จัดจำหน่าย (${id}) ล้มเหลว`
+    });
+    res.status(400).json({ error: err.message, sqlLog: failedLog });
   }
 });
 
 apiRouter.delete('/suppliers/:id', (req, res) => {
   const id = req.params.id;
+  const start = performance.now();
+  const sql = 'DELETE FROM SUPPLIER WHERE supplier_id = ?';
   try {
-    db.prepare('DELETE FROM SUPPLIER WHERE supplier_id = ?').run(id);
-    res.json({ message: `ลบผู้จัดจำหน่าย ${id} สำเร็จ` });
+    const result = db.prepare(sql).run(id);
+    const duration = Math.round((performance.now() - start) * 100) / 100;
+
+    const mssqlEquivalent = `DELETE FROM dbo.SUPPLIER WHERE supplier_id = '${id}';`;
+
+    const logged = logSqlExecution({
+      operation: 'DELETE',
+      sql,
+      parameters: [id],
+      dialect: 'SQLite / D1',
+      durationMs: duration,
+      rowsAffected: result.changes,
+      success: true,
+      targetTable: 'SUPPLIER',
+      targetId: id,
+      actionTitle: `ลบผู้จัดจำหน่าย (${id})`,
+      mssqlEquivalent
+    });
+
+    res.json({ message: `ลบผู้จัดจำหน่าย ${id} สำเร็จ`, sqlLog: logged });
   } catch (err: any) {
+    const duration = Math.round((performance.now() - start) * 100) / 100;
     let msg = err.message;
     if (err.message.includes('FOREIGN KEY constraint failed')) {
       msg = `ไม่สามารถลบผู้จัดจำหน่ายได้ เนื่องจากมีสินค้าหรือใบสั่งซื้อที่เชื่อมโยงกับผู้จัดจำหน่ายนี้อยู่ (Referential Integrity Protected)`;
     }
-    res.status(409).json({ error: msg });
+
+    const failedLog = logSqlExecution({
+      operation: 'DELETE',
+      sql,
+      parameters: [id],
+      dialect: 'SQLite / D1',
+      durationMs: duration,
+      rowsAffected: 0,
+      success: false,
+      errorMessage: msg,
+      targetTable: 'SUPPLIER',
+      targetId: id,
+      actionTitle: `ลบผู้จัดจำหน่าย (${id}) ติดเงื่อนไข FK`
+    });
+
+    res.status(409).json({ error: msg, sqlLog: failedLog });
   }
 });
 
@@ -457,49 +623,317 @@ apiRouter.get('/categories', (req, res) => {
 
 apiRouter.post('/categories', (req, res) => {
   const { category_id, category_name } = req.body;
+  const start = performance.now();
   if (!category_id || !category_name) {
     return res.status(400).json({ error: 'กรุณากรอกรหัสและชื่อหมวดหมู่' });
   }
 
+  const cleanId = category_id.trim().toUpperCase();
+  const cleanName = category_name.trim();
+  const sql = 'INSERT INTO CATEGORY (category_id, category_name) VALUES (?, ?)';
+  const params = [cleanId, cleanName];
+
   try {
-    db.prepare('INSERT INTO CATEGORY (category_id, category_name) VALUES (?, ?)')
-      .run(category_id.trim().toUpperCase(), category_name.trim());
-    const fresh = db.prepare('SELECT * FROM CATEGORY WHERE category_id = ?').get(category_id.trim().toUpperCase());
-    res.status(201).json({ message: 'เพิ่มหมวดหมู่สำเร็จ', category: fresh });
+    const result = db.prepare(sql).run(...params);
+    const duration = Math.round((performance.now() - start) * 100) / 100;
+    const fresh = db.prepare('SELECT * FROM CATEGORY WHERE category_id = ?').get(cleanId);
+
+    const mssqlEquivalent = `INSERT INTO dbo.CATEGORY (category_id, category_name)\nVALUES ('${cleanId}', N'${cleanName}');`;
+
+    const logged = logSqlExecution({
+      operation: 'INSERT',
+      sql,
+      parameters: params,
+      dialect: 'SQLite / D1',
+      durationMs: duration,
+      rowsAffected: result.changes,
+      success: true,
+      dataReadback: fresh,
+      targetTable: 'CATEGORY',
+      targetId: cleanId,
+      actionTitle: `เพิ่มหมวดหมู่ (${cleanId}: ${cleanName})`,
+      mssqlEquivalent
+    });
+
+    res.status(201).json({
+      message: `เพิ่มหมวดหมู่ '${cleanName}' สำเร็จ`,
+      category: fresh,
+      durationMs: duration,
+      sqlLog: logged
+    });
   } catch (err: any) {
+    const duration = Math.round((performance.now() - start) * 100) / 100;
     let msg = err.message;
     if (err.message.includes('UNIQUE constraint failed: CATEGORY.category_name')) {
       msg = `ชื่อหมวดหมู่ '${category_name}' ซ้ำกับหมวดหมู่ที่มีอยู่แล้ว (UNIQUE constraint violation)`;
     } else if (err.message.includes('UNIQUE constraint failed: CATEGORY.category_id')) {
-      msg = `รหัสหมวดหมู่ '${category_id}' ซ้ำในระบบ`;
+      msg = `รหัสหมวดหมู่ '${category_id}' ซ้ำในระบบ (PRIMARY KEY constraint violation)`;
     }
-    res.status(400).json({ error: msg });
+
+    const failedLog = logSqlExecution({
+      operation: 'INSERT',
+      sql,
+      parameters: params,
+      dialect: 'SQLite / D1',
+      durationMs: duration,
+      rowsAffected: 0,
+      success: false,
+      errorMessage: msg,
+      targetTable: 'CATEGORY',
+      targetId: cleanId,
+      actionTitle: `เพิ่มหมวดหมู่ (${cleanId}) ล้มเหลว`
+    });
+
+    res.status(400).json({ error: msg, sqlLog: failedLog });
   }
 });
 
 apiRouter.delete('/categories/:id', (req, res) => {
   const id = req.params.id;
+  const start = performance.now();
+  const sql = 'DELETE FROM CATEGORY WHERE category_id = ?';
   try {
-    db.prepare('DELETE FROM CATEGORY WHERE category_id = ?').run(id);
-    res.json({ message: `ลบหมวดหมู่ ${id} สำเร็จ` });
+    const result = db.prepare(sql).run(id);
+    const duration = Math.round((performance.now() - start) * 100) / 100;
+
+    const mssqlEquivalent = `DELETE FROM dbo.CATEGORY WHERE category_id = '${id}';`;
+
+    const logged = logSqlExecution({
+      operation: 'DELETE',
+      sql,
+      parameters: [id],
+      dialect: 'SQLite / D1',
+      durationMs: duration,
+      rowsAffected: result.changes,
+      success: true,
+      targetTable: 'CATEGORY',
+      targetId: id,
+      actionTitle: `ลบหมวดหมู่ (${id})`,
+      mssqlEquivalent
+    });
+
+    res.json({ message: `ลบหมวดหมู่ ${id} สำเร็จ`, sqlLog: logged });
   } catch (err: any) {
+    const duration = Math.round((performance.now() - start) * 100) / 100;
     let msg = err.message;
     if (err.message.includes('FOREIGN KEY constraint failed')) {
       msg = `ไม่สามารถลบหมวดหมู่ได้ เนื่องจากมีสินค้าอยู่ในหมวดหมู่นี้ (Referential Integrity Protected)`;
     }
-    res.status(409).json({ error: msg });
+
+    const failedLog = logSqlExecution({
+      operation: 'DELETE',
+      sql,
+      parameters: [id],
+      dialect: 'SQLite / D1',
+      durationMs: duration,
+      rowsAffected: 0,
+      success: false,
+      errorMessage: msg,
+      targetTable: 'CATEGORY',
+      targetId: id,
+      actionTitle: `ลบหมวดหมู่ (${id}) ติดเงื่อนไข FK`
+    });
+
+    res.status(409).json({ error: msg, sqlLog: failedLog });
   }
 });
 
 // ==========================================
-// 6. EMPLOYEES
+// 6. EMPLOYEES CRUD
 // ==========================================
 apiRouter.get('/employees', (req, res) => {
   try {
-    const employees = db.prepare('SELECT * FROM EMPLOYEE ORDER BY employee_id ASC').all();
+    const employees = db.prepare(`
+      SELECT e.*,
+             COUNT(DISTINCT r.receipt_no) as sales_count,
+             COUNT(DISTINCT po.purchase_id) as purchase_order_count
+      FROM EMPLOYEE e
+      LEFT JOIN RECEIPT r ON e.employee_id = r.employee_id
+      LEFT JOIN PURCHASE_ORDER po ON e.employee_id = po.employee_id
+      GROUP BY e.employee_id
+      ORDER BY e.employee_id ASC
+    `).all();
     res.json(employees);
   } catch (err: any) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+apiRouter.post('/employees', (req, res) => {
+  const { employee_id, employee_name, phone } = req.body;
+  const start = performance.now();
+  if (!employee_id || !employee_name || !phone) {
+    return res.status(400).json({ error: 'กรุณากรอกรหัสพนักงาน, ชื่อ-นามสกุล, และเบอร์โทรศัพท์ให้ครบถ้วน' });
+  }
+
+  const cleanId = employee_id.trim().toUpperCase();
+  const cleanName = employee_name.trim();
+  const cleanPhone = phone.trim();
+
+  const sql = 'INSERT INTO EMPLOYEE (employee_id, employee_name, phone) VALUES (?, ?, ?)';
+  const params = [cleanId, cleanName, cleanPhone];
+
+  try {
+    const stmt = db.prepare(sql);
+    const result = stmt.run(...params);
+    const duration = Math.round((performance.now() - start) * 100) / 100;
+    const fresh = db.prepare('SELECT * FROM EMPLOYEE WHERE employee_id = ?').get(cleanId);
+
+    const mssqlEquivalent = `INSERT INTO dbo.EMPLOYEE (employee_id, employee_name, phone)\nVALUES ('${cleanId}', N'${cleanName}', '${cleanPhone}');`;
+
+    const logged = logSqlExecution({
+      operation: 'INSERT',
+      sql,
+      parameters: params,
+      dialect: 'SQLite / D1',
+      durationMs: duration,
+      rowsAffected: result.changes,
+      success: true,
+      dataReadback: fresh,
+      targetTable: 'EMPLOYEE',
+      targetId: cleanId,
+      actionTitle: `เพิ่มพนักงานใหม่ (${cleanId}: ${cleanName})`,
+      mssqlEquivalent
+    });
+
+    res.status(201).json({
+      message: `เพิ่มพนักงาน '${cleanName}' สำเร็จ`,
+      employee: fresh,
+      durationMs: duration,
+      sqlLog: logged
+    });
+  } catch (err: any) {
+    const duration = Math.round((performance.now() - start) * 100) / 100;
+    let msg = err.message;
+    if (err.message.includes('UNIQUE constraint failed')) {
+      msg = `รหัสพนักงาน '${employee_id}' ซ้ำในระบบ (PRIMARY KEY constraint violation)`;
+    }
+
+    const failedLog = logSqlExecution({
+      operation: 'INSERT',
+      sql,
+      parameters: params,
+      dialect: 'SQLite / D1',
+      durationMs: duration,
+      rowsAffected: 0,
+      success: false,
+      errorMessage: msg,
+      targetTable: 'EMPLOYEE',
+      targetId: cleanId,
+      actionTitle: `เพิ่มพนักงาน (${cleanId}) ล้มเหลว`
+    });
+
+    res.status(400).json({ error: msg, sqlLog: failedLog });
+  }
+});
+
+apiRouter.put('/employees/:id', (req, res) => {
+  const { employee_name, phone } = req.body;
+  const id = req.params.id;
+  const start = performance.now();
+  if (!employee_name || !phone) {
+    return res.status(400).json({ error: 'กรุณากรอกชื่อและเบอร์โทรศัพท์' });
+  }
+
+  const cleanName = employee_name.trim();
+  const cleanPhone = phone.trim();
+  const sql = 'UPDATE EMPLOYEE SET employee_name = ?, phone = ? WHERE employee_id = ?';
+  const params = [cleanName, cleanPhone, id];
+
+  try {
+    const result = db.prepare(sql).run(...params);
+    const duration = Math.round((performance.now() - start) * 100) / 100;
+    const fresh = db.prepare('SELECT * FROM EMPLOYEE WHERE employee_id = ?').get(id);
+
+    const mssqlEquivalent = `UPDATE dbo.EMPLOYEE\nSET employee_name = N'${cleanName}', phone = '${cleanPhone}'\nWHERE employee_id = '${id}';`;
+
+    const logged = logSqlExecution({
+      operation: 'UPDATE',
+      sql,
+      parameters: params,
+      dialect: 'SQLite / D1',
+      durationMs: duration,
+      rowsAffected: result.changes,
+      success: true,
+      dataReadback: fresh,
+      targetTable: 'EMPLOYEE',
+      targetId: id,
+      actionTitle: `แก้ไขข้อมูลพนักงาน (${id}: ${cleanName})`,
+      mssqlEquivalent
+    });
+
+    res.json({
+      message: `แก้ไขข้อมูลพนักงาน '${cleanName}' สำเร็จ`,
+      employee: fresh,
+      durationMs: duration,
+      sqlLog: logged
+    });
+  } catch (err: any) {
+    const duration = Math.round((performance.now() - start) * 100) / 100;
+    const failedLog = logSqlExecution({
+      operation: 'UPDATE',
+      sql,
+      parameters: params,
+      dialect: 'SQLite / D1',
+      durationMs: duration,
+      rowsAffected: 0,
+      success: false,
+      errorMessage: err.message,
+      targetTable: 'EMPLOYEE',
+      targetId: id,
+      actionTitle: `แก้ไขพนักงาน (${id}) ล้มเหลว`
+    });
+    res.status(400).json({ error: err.message, sqlLog: failedLog });
+  }
+});
+
+apiRouter.delete('/employees/:id', (req, res) => {
+  const id = req.params.id;
+  const start = performance.now();
+  const sql = 'DELETE FROM EMPLOYEE WHERE employee_id = ?';
+  try {
+    const result = db.prepare(sql).run(id);
+    const duration = Math.round((performance.now() - start) * 100) / 100;
+
+    const mssqlEquivalent = `DELETE FROM dbo.EMPLOYEE WHERE employee_id = '${id}';`;
+
+    const logged = logSqlExecution({
+      operation: 'DELETE',
+      sql,
+      parameters: [id],
+      dialect: 'SQLite / D1',
+      durationMs: duration,
+      rowsAffected: result.changes,
+      success: true,
+      targetTable: 'EMPLOYEE',
+      targetId: id,
+      actionTitle: `ลบพนักงาน (${id})`,
+      mssqlEquivalent
+    });
+
+    res.json({ message: `ลบพนักงาน ${id} สำเร็จ`, sqlLog: logged });
+  } catch (err: any) {
+    const duration = Math.round((performance.now() - start) * 100) / 100;
+    let msg = err.message;
+    if (err.message.includes('FOREIGN KEY constraint failed')) {
+      msg = `ไม่สามารถลบพนักงาน ${id} ได้ เนื่องจากมีประวัติการขายขนม (RECEIPT) หรือการสั่งซื้อสินค้า (PURCHASE_ORDER) ที่สร้างโดยพนักงานนี้ (Referential Integrity Protected)`;
+    }
+
+    const failedLog = logSqlExecution({
+      operation: 'DELETE',
+      sql,
+      parameters: [id],
+      dialect: 'SQLite / D1',
+      durationMs: duration,
+      rowsAffected: 0,
+      success: false,
+      errorMessage: msg,
+      targetTable: 'EMPLOYEE',
+      targetId: id,
+      actionTitle: `ลบพนักงาน (${id}) ติดเงื่อนไข FK`
+    });
+
+    res.status(409).json({ error: msg, sqlLog: failedLog });
   }
 });
 
@@ -609,19 +1043,38 @@ apiRouter.post('/purchases', (req, res) => {
     createPoTx();
     const duration = Math.round((performance.now() - start) * 100) / 100;
 
-    logSqlExecution({
+    const mssqlEquivalent = `BEGIN TRANSACTION;\nINSERT INTO dbo.PURCHASE_ORDER (purchase_id, purchase_date, status, supplier_id, employee_id)\nVALUES ('${poId}', '${now}', 'ORDERED', '${supplier_id}', '${employee_id}');\n-- Insert ${items.length} records into dbo.PURCHASING\nCOMMIT;`;
+
+    const logged = logSqlExecution({
       operation: 'TRANSACTION',
-      sql: `BEGIN TRANSACTION;\nINSERT INTO PURCHASE_ORDER (${poId}, 'ORDERED', ${supplier_id}, ${employee_id});\n-- Insert ${items.length} lines into PURCHASE_ITEM\nCOMMIT;`,
+      sql: `BEGIN TRANSACTION;\nINSERT INTO PURCHASE_ORDER (purchase_id, purchase_date, status, supplier_id, employee_id) VALUES ('${poId}', '${now}', 'ORDERED', '${supplier_id}', '${employee_id}');\n-- Insert ${items.length} lines into PURCHASING\nCOMMIT;`,
       parameters: [poId, supplier_id, employee_id, items.length],
       dialect: 'SQLite / D1',
       durationMs: duration,
       rowsAffected: 1 + items.length,
-      success: true
+      success: true,
+      targetTable: 'PURCHASE_ORDER',
+      targetId: poId,
+      actionTitle: `สร้างใบสั่งซื้อสินค้า (${poId})`,
+      mssqlEquivalent
     });
 
-    res.status(201).json({ message: 'สร้างใบสั่งซื้อสำเร็จ', purchase_id: poId });
+    res.status(201).json({ message: `สร้างใบสั่งซื้อ ${poId} สำเร็จ`, purchase_id: poId, sqlLog: logged });
   } catch (err: any) {
-    res.status(400).json({ error: err.message });
+    const duration = Math.round((performance.now() - start) * 100) / 100;
+    const failedLog = logSqlExecution({
+      operation: 'TRANSACTION',
+      sql: `BEGIN TRANSACTION;\n-- Error creating PO\nROLLBACK;`,
+      parameters: [supplier_id, employee_id],
+      dialect: 'SQLite / D1',
+      durationMs: duration,
+      rowsAffected: 0,
+      success: false,
+      errorMessage: err.message,
+      targetTable: 'PURCHASE_ORDER',
+      actionTitle: `สร้างใบสั่งซื้อล้มเหลว`
+    });
+    res.status(400).json({ error: err.message, sqlLog: failedLog });
   }
 });
 
@@ -692,21 +1145,28 @@ apiRouter.post('/purchases/:id/receive', (req, res) => {
     receiveTx();
     const duration = Math.round((performance.now() - start) * 100) / 100;
 
-    logSqlExecution({
+    const mssqlEquivalent = `BEGIN TRANSACTION;\nINSERT INTO dbo.DELIVERY_NOTE (delivery_no, delivery_date, supplier_id, purchase_id)\nVALUES ('${deliveryId}', '${todayDate}', '${po.supplier_id}', '${purchaseId}');\n-- Update product stock for ${items.length} items\nUPDATE dbo.PURCHASE_ORDER SET status = 'RECEIVED' WHERE purchase_id = '${purchaseId}';\nCOMMIT;`;
+
+    const logged = logSqlExecution({
       operation: 'TRANSACTION',
       sql: `BEGIN TRANSACTION;\nINSERT INTO DELIVERY_NOTE (${deliveryId}, ${purchaseId}, ${po.supplier_id}, '${supplier_note_no}');\n-- Increment stock for ${items.length} products\nUPDATE PURCHASE_ORDER SET status = 'RECEIVED' WHERE purchase_id = '${purchaseId}';\nCOMMIT;`,
       parameters: [deliveryId, purchaseId, po.supplier_id, supplier_note_no],
       dialect: 'SQLite / D1',
       durationMs: duration,
       rowsAffected: 1 + items.length + 1,
-      success: true
+      success: true,
+      targetTable: 'DELIVERY_NOTE',
+      targetId: deliveryId,
+      actionTitle: `รับสินค้าเข้าคลัง (${purchaseId} -> ${deliveryId})`,
+      mssqlEquivalent
     });
 
     res.json({
-      message: 'รับสินค้าเข้าคลังและปรับปรุงสต็อกสำเร็จ (Atomic Transaction Committed)',
+      message: `รับสินค้าเข้าคลังและปรับปรุงสต็อกสำเร็จ (${deliveryId})`,
       delivery_id: deliveryId,
       status: 'RECEIVED',
-      itemsReceived: items.length
+      itemsReceived: items.length,
+      sqlLog: logged
     });
   } catch (err: any) {
     const duration = Math.round((performance.now() - start) * 100) / 100;
@@ -715,7 +1175,7 @@ apiRouter.post('/purchases/:id/receive', (req, res) => {
       friendlyMessage = `เลขที่ใบส่งของ '${supplier_note_no}' ของผู้จัดจำหน่ายนี้ซ้ำในระบบ (UNIQUE constraint violation)`;
     }
 
-    logSqlExecution({
+    const failedLog = logSqlExecution({
       operation: 'TRANSACTION',
       sql: `BEGIN TRANSACTION;\n-- Transaction failed and rolled back\nROLLBACK;`,
       parameters: [purchaseId, supplier_note_no],
@@ -723,10 +1183,13 @@ apiRouter.post('/purchases/:id/receive', (req, res) => {
       durationMs: duration,
       rowsAffected: 0,
       success: false,
-      errorMessage: friendlyMessage
+      errorMessage: friendlyMessage,
+      targetTable: 'DELIVERY_NOTE',
+      targetId: deliveryId,
+      actionTitle: `รับสินค้าเข้าคลัง (${purchaseId}) ล้มเหลว`
     });
 
-    res.status(400).json({ error: friendlyMessage, raw: err.message });
+    res.status(400).json({ error: friendlyMessage, raw: err.message, sqlLog: failedLog });
   }
 });
 
@@ -868,26 +1331,33 @@ apiRouter.post('/sales', (req, res) => {
       GROUP BY s.sale_id
     `).get(saleId) as any;
 
-    logSqlExecution({
+    const mssqlEquivalent = `BEGIN TRANSACTION;\nINSERT INTO dbo.RECEIPT (receipt_no, receipt_date, employee_id, payment_method)\nVALUES ('${saleId}', '${now}', '${employee_id}', '${payment_method}');\n-- Deduct stock in dbo.PRODUCT and insert into dbo.SALES for ${items.length} items\nCOMMIT;`;
+
+    const logged = logSqlExecution({
       operation: 'TRANSACTION',
-      sql: `BEGIN TRANSACTION;\nINSERT INTO SALE ('${saleId}', '${now}', '${payment_method}', '${employee_id}');\n-- Deduct stock and insert historical snapshots for ${items.length} items\nCOMMIT;`,
+      sql: `BEGIN TRANSACTION;\nINSERT INTO RECEIPT (receipt_no, receipt_date, employee_id, payment_method) VALUES ('${saleId}', '${now}', '${employee_id}', '${payment_method}');\n-- Deduct stock and record composite entity SALES for ${items.length} items\nCOMMIT;`,
       parameters: [saleId, payment_method, employee_id, items.length],
       dialect: 'SQLite / D1',
       durationMs: duration,
       rowsAffected: 1 + items.length * 2,
       success: true,
-      dataReadback: freshSale
+      dataReadback: freshSale,
+      targetTable: 'RECEIPT',
+      targetId: saleId,
+      actionTitle: `บันทึกการขาย POS (${saleId})`,
+      mssqlEquivalent
     });
 
     res.status(201).json({
-      message: 'ทำรายการขายและตัดสต็อกสำเร็จ (Atomic Sale Transaction Committed)',
+      message: `ทำรายการขายสำเร็จ เลขที่ใบเสร็จ ${saleId}`,
       sale: freshSale,
-      sale_id: saleId
+      sale_id: saleId,
+      sqlLog: logged
     });
   } catch (err: any) {
     const duration = Math.round((performance.now() - start) * 100) / 100;
 
-    logSqlExecution({
+    const failedLog = logSqlExecution({
       operation: 'TRANSACTION',
       sql: `BEGIN TRANSACTION;\n-- Insufficient stock / error encountered\nROLLBACK;`,
       parameters: [items.length],
@@ -895,10 +1365,12 @@ apiRouter.post('/sales', (req, res) => {
       durationMs: duration,
       rowsAffected: 0,
       success: false,
-      errorMessage: err.message
+      errorMessage: err.message,
+      targetTable: 'RECEIPT',
+      actionTitle: `ทำรายการขายล้มเหลว (Rollback)`
     });
 
-    res.status(400).json({ error: err.message });
+    res.status(400).json({ error: err.message, sqlLog: failedLog });
   }
 });
 

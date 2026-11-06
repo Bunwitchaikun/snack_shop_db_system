@@ -28,6 +28,10 @@ export interface SqlExecutionLog {
   success: boolean;
   errorMessage?: string;
   dataReadback?: any;
+  targetTable?: string;
+  targetId?: string;
+  mssqlEquivalent?: string;
+  actionTitle?: string;
 }
 
 export const recentSqlLogs: SqlExecutionLog[] = [];

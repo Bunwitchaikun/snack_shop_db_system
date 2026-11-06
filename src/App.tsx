@@ -4,6 +4,7 @@ import { DashboardView } from './components/dashboard/DashboardView';
 import { ProductsView } from './components/products/ProductsView';
 import { SuppliersView } from './components/suppliers/SuppliersView';
 import { CategoriesView } from './components/categories/CategoriesView';
+import { EmployeesView } from './components/employees/EmployeesView';
 import { PurchasesView } from './components/purchases/PurchasesView';
 import { SalesPosView } from './components/sales/SalesPosView';
 import { InventoryView } from './components/inventory/InventoryView';
@@ -13,6 +14,9 @@ import { DatabaseStructureView } from './components/structure/DatabaseStructureV
 import { PresentationGuideView } from './components/presentation/PresentationGuideView';
 import { DualPresentationView } from './components/presentation/DualPresentationView';
 import { MssqlMigrationModal } from './components/mssql/MssqlMigrationModal';
+import { SqlNotificationProvider } from './context/SqlNotificationContext';
+import { SqlToastContainer } from './components/notifications/SqlToastContainer';
+import { SqlDetailModal } from './components/notifications/SqlDetailModal';
 
 export default function App() {
   const [currentPage, setCurrentPage] = useState<NavPage>('dashboard');
@@ -30,6 +34,8 @@ export default function App() {
         return <SuppliersView />;
       case 'categories':
         return <CategoriesView />;
+      case 'employees':
+        return <EmployeesView />;
       case 'purchases':
         return <PurchasesView />;
       case 'sales':
@@ -50,17 +56,23 @@ export default function App() {
   };
 
   return (
-    <AppShell
-      currentPage={currentPage}
-      onNavigate={(page) => setCurrentPage(page)}
-      onOpenMssqlModal={() => setMssqlModalOpen(true)}
-    >
-      {renderCurrentPage()}
+    <SqlNotificationProvider>
+      <AppShell
+        currentPage={currentPage}
+        onNavigate={(page) => setCurrentPage(page)}
+        onOpenMssqlModal={() => setMssqlModalOpen(true)}
+      >
+        {renderCurrentPage()}
 
-      <MssqlMigrationModal
-        isOpen={mssqlModalOpen}
-        onClose={() => setMssqlModalOpen(false)}
-      />
-    </AppShell>
+        <MssqlMigrationModal
+          isOpen={mssqlModalOpen}
+          onClose={() => setMssqlModalOpen(false)}
+        />
+      </AppShell>
+
+      {/* Real-time Toast Notifications (Bottom-Right) & SQL Detail Inspector Modal */}
+      <SqlToastContainer />
+      <SqlDetailModal />
+    </SqlNotificationProvider>
   );
 }

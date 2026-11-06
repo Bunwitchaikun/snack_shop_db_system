@@ -29,6 +29,8 @@ export interface Employee {
   employee_id: string;
   employee_name: string;
   phone: string;
+  sales_count?: number;
+  purchase_order_count?: number;
 }
 
 export interface PurchaseItem {
@@ -105,6 +107,19 @@ export interface SqlLog {
   success: boolean;
   errorMessage?: string;
   dataReadback?: any;
+  targetTable?: string;
+  targetId?: string;
+  mssqlEquivalent?: string;
+  actionTitle?: string;
+}
+
+export interface SqlNotification {
+  id: string;
+  timestamp: string;
+  type: 'success' | 'error' | 'info';
+  title: string;
+  message: string;
+  log: SqlLog;
 }
 
 export interface DbHealth {
