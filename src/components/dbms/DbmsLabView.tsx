@@ -176,7 +176,7 @@ export const DbmsLabView: React.FC = () => {
         <div>
           <span className="text-[10px] text-neutral-400 font-sans block mb-0.5">เครื่องยนต์ฐานข้อมูล (DBMS Engine)</span>
           <div className="font-semibold text-neutral-800 dark:text-neutral-200 truncate">
-            {dbHealth?.engine || 'SQLite 3 (D1 Dialect)'}
+            {dbHealth?.engine || 'Microsoft SQL Server'}
           </div>
         </div>
 
@@ -188,9 +188,9 @@ export const DbmsLabView: React.FC = () => {
         </div>
 
         <div>
-          <span className="text-[10px] text-neutral-400 font-sans block mb-0.5">การบังคับ Foreign Keys (PRAGMA)</span>
+          <span className="text-[10px] text-neutral-400 font-sans block mb-0.5">Foreign Key Constraints</span>
           <div className="font-bold text-[#34C759]">
-            {dbHealth?.foreignKeysEnforced ? 'ENFORCED (PRAGMA=1)' : 'OFF'}
+            {dbHealth?.foreignKeysEnforced ? 'ENFORCED' : 'OFF'}
           </div>
         </div>
       </div>
@@ -231,7 +231,7 @@ export const DbmsLabView: React.FC = () => {
           {activeTab === 'CONNECT' && (
             <div className="space-y-3 text-xs">
               <p className="text-neutral-600 dark:text-neutral-400 leading-relaxed text-[11px]">
-                การทำงาน <strong>CONNECT</strong> ดำเนินการทดสอบการเชื่อมต่อระดับเซิร์ฟเวอร์ด้วยคำสั่ง <code>SELECT 1 AS is_alive</code> และตรวจสอบการเปิดใช้งาน <code>PRAGMA foreign_keys = ON;</code> บน SQLite / Cloudflare D1
+                การทำงาน <strong>CONNECT</strong> ทดสอบ SQL Server ด้วยคำสั่ง <code>SELECT 1 AS is_alive</code> และใช้ Foreign Key Constraints ของ SQL Server โดยตรง
               </p>
               <div className="p-3 rounded-xl bg-neutral-50 dark:bg-neutral-900/60 border border-neutral-100 dark:border-neutral-800 font-mono text-[11px] space-y-1">
                 <div>สถานะ: <span className="text-[#34C759] font-bold">เชื่อมต่อพร้อมใช้งาน</span></div>
@@ -473,7 +473,7 @@ export const DbmsLabView: React.FC = () => {
         <div className="lg:col-span-6">
           <SqlInspector
             log={currentSqlLog}
-            notes="ทุกคำสั่งส่งผ่าน Prepared Statement และถูกประมวลผลโดย SQLite/D1 Relational Engine บนเซิร์ฟเวอร์จริง โดยมีการผูกพารามิเตอร์แบบ Type-safe"
+            notes="ทุกคำสั่งส่งผ่าน Parameterized Query และถูกประมวลผลโดย Microsoft SQL Server จริงผ่าน ODBC Driver พร้อม connection pool"
           />
         </div>
       </div>

@@ -38,25 +38,23 @@ export const PurchasesView: React.FC = () => {
   const loadAll = async () => {
     setLoading(true);
     setError(null);
-    try {
-      const [pos, sups, prods, emps] = await Promise.all([
-        apiClient.getPurchases(),
-        apiClient.getSuppliers(),
-        apiClient.getProducts(),
-        apiClient.getEmployees()
-      ]);
-      setPurchases(pos);
-      setSuppliers(sups);
-      setProducts(prods);
-      setEmployees(emps);
-      if (sups.length > 0 && !createSupplierId) setCreateSupplierId(sups[0].supplier_id);
-      if (emps.length > 0 && !createEmployeeId) setCreateEmployeeId(emps[0].employee_id);
-      if (emps.length > 0 && !receiveEmployeeId) setReceiveEmployeeId(emps[0].employee_id);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
+    const results = await Promise.allSettled([
+      apiClient.getPurchases().then(setPurchases),
+      apiClient.getSuppliers().then((rows) => {
+        setSuppliers(rows);
+        setCreateSupplierId((id) => rows.some((row) => row.supplier_id === id) ? id : rows[0]?.supplier_id ?? '');
+      }),
+      apiClient.getProducts().then(setProducts),
+      apiClient.getEmployees().then((rows) => {
+        setEmployees(rows);
+        const selectEmployee = (id: string) => rows.some((row) => row.employee_id === id) ? id : rows[0]?.employee_id ?? '';
+        setCreateEmployeeId(selectEmployee);
+        setReceiveEmployeeId(selectEmployee);
+      }),
+    ]);
+    const failures = results.filter((result) => result.status === 'rejected');
+    if (failures.length) setError(failures.map((failure) => failure.reason?.message ?? String(failure.reason)).join(' · '));
+    setLoading(false);
   };
 
   useEffect(() => {

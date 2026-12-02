@@ -29,6 +29,8 @@ export interface Employee {
   employee_id: string;
   employee_name: string;
   phone: string;
+  sales_count?: number;
+  purchase_order_count?: number;
 }
 
 export interface PurchaseItem {
@@ -99,12 +101,24 @@ export interface SqlLog {
   operation: 'CONNECT' | 'INSERT' | 'UPDATE' | 'DELETE' | 'SELECT' | 'TRANSACTION';
   sql: string;
   parameters: any[];
-  dialect: 'SQLite / D1' | 'Microsoft SQL Server (T-SQL Reference)';
+  dialect: 'Microsoft SQL Server (T-SQL)';
   durationMs: number;
   rowsAffected: number;
   success: boolean;
   errorMessage?: string;
   dataReadback?: any;
+  targetTable?: string;
+  targetId?: string;
+  actionTitle?: string;
+}
+
+export interface SqlNotification {
+  id: string;
+  timestamp: string;
+  type: 'success' | 'error' | 'info';
+  title: string;
+  message: string;
+  log: SqlLog;
 }
 
 export interface DbHealth {

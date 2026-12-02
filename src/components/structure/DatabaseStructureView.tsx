@@ -319,7 +319,7 @@ export const DatabaseStructureView: React.FC = () => {
             <div className="mt-8 pt-4 border-t border-neutral-800/80 flex flex-col sm:flex-row items-center justify-between text-xs text-neutral-400 gap-2">
               <div className="flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span>คลิกที่ตารางเพื่อดูระเบียนจริงในฐานข้อมูล SQLite 3 / D1 (Click table to inspect live records)</span>
+                <span>คลิกที่ตารางเพื่อดูระเบียนจริงใน Microsoft SQL Server (Click table to inspect live records)</span>
               </div>
               <div className="text-[11px] text-neutral-400">
                 Composite Entities: PURCHASING, SHIPPING, SALES (รองรับ M:N Bridge)
@@ -476,7 +476,7 @@ export const DatabaseStructureView: React.FC = () => {
                 พจนานุกรมข้อมูล (Data Dictionary - ครบทั้ง 10 ตารางตามรายงานหน้า 32)
               </h3>
               <p className="text-xs text-neutral-500">
-                ดึงโครงสร้างคอลัมน์และข้อจำกัด (Constraints) สดจาก SQLite Schema Engine
+                ดึงโครงสร้างคอลัมน์และข้อจำกัด (Constraints) สดจาก SQL Server System Catalog
               </p>
             </div>
             <div className="text-xs font-mono px-2.5 py-1 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300">

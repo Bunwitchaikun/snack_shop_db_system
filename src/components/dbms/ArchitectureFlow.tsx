@@ -33,7 +33,7 @@ export const ArchitectureFlow: React.FC = () => {
       title: '5. DBMS ประมวลผลในฐานข้อมูล',
       sub: 'ACID Engine & Table Constraints',
       icon: Database,
-      desc: 'SQLite / D1 ตรวจสอบข้อกำหนดความถูกต้อง (PK, FK, UNIQUE, CHECK) และทำ Transaction (BEGIN -> COMMIT/ROLLBACK) บันทึกลง Disk'
+      desc: 'Microsoft SQL Server ตรวจสอบข้อกำหนดความถูกต้อง (PK, FK, UNIQUE, CHECK) และทำ Transaction (BEGIN -> COMMIT/ROLLBACK) ใน SnackShopDB'
     },
     {
       title: '6. ส่ง JSON ผลลัพธ์กลับ UI',

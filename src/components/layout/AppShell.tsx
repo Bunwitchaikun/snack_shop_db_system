@@ -3,16 +3,18 @@ import {
   LayoutDashboard, Package, Truck, FolderTree, ShoppingCart,
   Store, Layers, BarChart3, Database, Network, FileText,
   Sun, Moon, Menu, X, RefreshCw, CheckCircle2, AlertCircle,
-  HardDrive
+  HardDrive, Columns2, Users
 } from 'lucide-react';
 import { DbHealth } from '../../types';
 import { apiClient } from '../../services/apiClient';
 
 export type NavPage =
   | 'dashboard'
+  | 'dual_presentation'
   | 'products'
   | 'suppliers'
   | 'categories'
+  | 'employees'
   | 'purchases'
   | 'sales'
   | 'inventory'
@@ -90,9 +92,11 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   const navItems = [
     { id: 'dashboard', label: 'แดชบอร์ด', sub: 'Dashboard', icon: LayoutDashboard },
+    { id: 'dual_presentation', label: 'สาธิต 2 จอ (Live Demo)', sub: 'POS & SQL Server Inspector', icon: Columns2, isHighlight: true },
     { id: 'products', label: 'จัดการสินค้า', sub: 'Products CRUD', icon: Package },
     { id: 'suppliers', label: 'ผู้จัดจำหน่าย', sub: 'Suppliers', icon: Truck },
     { id: 'categories', label: 'หมวดหมู่สินค้า', sub: 'Categories', icon: FolderTree },
+    { id: 'employees', label: 'จัดการพนักงาน', sub: 'Employees CRUD', icon: Users },
     { id: 'purchases', label: 'สั่งซื้อและรับสินค้า', sub: 'Purchase & Receive', icon: ShoppingCart },
     { id: 'sales', label: 'ขายหน้าร้าน (POS)', sub: 'Retail Checkout', icon: Store },
     { id: 'inventory', label: 'คลังสินค้า', sub: 'Live Inventory', icon: Layers },
@@ -182,7 +186,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             )}
             <div className="truncate">
               <div className="font-medium text-[11px] text-neutral-800 dark:text-neutral-200 truncate">
-                {dbHealth?.engine || 'D1 / SQLite'}
+                {dbHealth?.engine || 'Microsoft SQL Server'}
               </div>
               <div className="text-[10px] text-neutral-500 dark:text-neutral-400">
                 {dbHealth?.connected ? 'เชื่อมต่อสำเร็จ (Live)' : 'กำลังตรวจสอบ...'}
@@ -195,7 +199,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             className="w-full flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg bg-neutral-200/70 hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700/80 text-[11px] text-neutral-700 dark:text-neutral-300 font-medium transition-colors"
           >
             <HardDrive className="w-3 h-3" />
-            <span>MSSQL Migration Path</span>
+            <span>MSSQL Connection</span>
           </button>
         </div>
       </aside>
@@ -236,7 +240,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <div className="hidden md:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-[11px]">
               <span className="text-neutral-500">DB:</span>
               <span className="font-medium text-neutral-800 dark:text-neutral-200">
-                {dbHealth?.connected ? 'D1 / SQLite (Live)' : 'Checking...'}
+                {dbHealth?.connected ? 'SQL Server (Live)' : 'Checking...'}
               </span>
             </div>
 

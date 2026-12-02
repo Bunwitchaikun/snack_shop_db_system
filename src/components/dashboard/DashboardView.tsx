@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Package, AlertTriangle, TrendingUp, ShoppingBag, ArrowRight,
-  RefreshCw, CheckCircle, Clock, Plus, Store
+  RefreshCw, CheckCircle, Clock, Plus, Store, Columns2
 } from 'lucide-react';
 import { apiClient } from '../../services/apiClient';
 import { NavPage } from '../layout/AppShell';
@@ -52,11 +52,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigate }) => {
             ภาพรวมระบบและการเงิน (Dashboard)
           </h2>
           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-            ข้อมูลสดจากฐานข้อมูลสัมพันธ์ SQLite / D1 (บริษัท สแน็คช็อป จำกัด)
+            ข้อมูลสดจาก Microsoft SQL Server / SnackShopDB (บริษัท สแน็คช็อป จำกัด)
           </p>
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            onClick={() => onNavigate('dual_presentation')}
+            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 text-white text-xs font-semibold shadow-xs"
+          >
+            <Columns2 className="w-4 h-4" />
+            <span>สาธิต 2 จอ (Live Demo)</span>
+          </button>
           <button
             onClick={() => onNavigate('sales')}
             className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#007AFF] hover:bg-[#0071E3] text-white text-xs font-semibold shadow-xs transition-colors"

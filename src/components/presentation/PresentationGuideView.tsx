@@ -3,9 +3,10 @@ import {
   FileText, CheckSquare, Printer, Code2, Award, UserCheck,
   ChevronDown, ChevronRight, Copy, Check
 } from 'lucide-react';
+import { SqlServerPresentationGuide } from './SqlServerPresentationGuide';
 
 export const PresentationGuideView: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'rubric' | 'code' | 'printable'>('rubric');
+  const [activeTab, setActiveTab] = useState<'rubric' | 'code' | 'printable' | 'setup'>('rubric');
   const [copiedSection, setCopiedSection] = useState<string | null>(null);
 
   const handleCopy = (code: string, id: string) => {
@@ -19,49 +20,48 @@ export const PresentationGuideView: React.FC = () => {
       id: 'connect',
       title: '1. การเชื่อมต่อฐานข้อมูล (CONNECT OPERATION)',
       file: 'src/server/db.ts & server/api.ts',
-      desc: 'เปิดการเชื่อมต่อ SQLite / D1, บังคับ PRAGMA foreign_keys = ON, และทดสอบ SELECT 1',
-      code: `// เชื่อมต่อฐานข้อมูล SQLite 3 / D1 Relational Engine
-export const db = new Database('./data/snackshop.db');
+      desc: 'เปิด Connection Pool ไปยัง SQL Server Express ด้วย Windows Authentication และทดสอบ SELECT 1',
+      code: `import sql from 'mssql/msnodesqlv8';
 
-// บังคับความถูกต้องของ Foreign Key Constraints ทุกตาราง
-db.pragma('foreign_keys = ON');
-db.pragma('journal_mode = WAL');
+const pool = await new sql.ConnectionPool({
+  server: process.env.DB_SERVER || 'localhost\\\\SQLEXPRESS',
+  database: process.env.DB_NAME || 'SnackShopDB',
+  driver: 'ODBC Driver 18 for SQL Server',
+  options: { trustedConnection: true, trustServerCertificate: true }
+}).connect();
 
-// ทดสอบ Health Check
-const testResult = db.prepare('SELECT 1 as is_alive, datetime("now", "+7 hours") as bkk_time').get();`
+const testResult = await pool.request().query('SELECT 1 AS is_alive');`
     },
     {
       id: 'insert',
       title: '2. การเพิ่มระเบียน (INSERT OPERATION)',
       file: 'src/server/api.ts (บรรทัด ~120)',
       desc: 'ใช้ Parameterized INSERT Statement ป้องกัน SQL Injection และตรวจสอบ CHECK constraint',
-      code: `const sql = \`
-  INSERT INTO PRODUCT (product_id, product_name, unit_price, stock_qty, reorder_point, supplier_id, category_id)
-  VALUES (?, ?, ?, ?, ?, ?, ?)
+      code: `const sqlText = \`
+  INSERT INTO dbo.PRODUCT
+    (product_id, product_name, unit_price, stock_qty, reorder_point, supplier_id, category_id)
+  VALUES (@id, @name, @price, @stock, @reorder, @supplierId, @categoryId)
 \`;
-const params = [product_id, product_name, unit_price, stock_qty, reorder_point, supplier_id, category_id];
 
-// ประมวลผลคำสั่งผ่าน Prepared Statement
-const stmt = db.prepare(sql);
-const result = stmt.run(...params);
+await execute(sqlText, { id: product_id, name: product_name, price: unit_price,
+  stock: stock_qty, reorder: reorder_point, supplierId: supplier_id, categoryId: category_id });
 
-// Read-back ค่าที่บันทึกจริงกลับมาแสดงผลทันที
-const fresh = db.prepare('SELECT * FROM PRODUCT WHERE product_id = ?').get(product_id);`
+const fresh = await queryOne('SELECT * FROM dbo.PRODUCT WHERE product_id=@id', { id: product_id });`
     },
     {
       id: 'update',
       title: '3. การแก้ไขข้อมูล (UPDATE OPERATION)',
       file: 'src/server/api.ts (บรรทัด ~170)',
       desc: 'ปรับปรุงค่าในฟิลด์ที่กำหนดพร้อมผูกพารามิเตอร์ และตรวจสอบจำนวนแถวที่ได้รับผลกระทบ',
-      code: `const sql = \`
-  UPDATE PRODUCT
-  SET product_name = ?, unit_price = ?, stock_qty = ?
-  WHERE product_id = ?
+      code: `const sqlText = \`
+  UPDATE dbo.PRODUCT
+  SET product_name=@name, unit_price=@price, stock_qty=@stock
+  WHERE product_id=@id
 \`;
-const stmt = db.prepare(sql);
-const result = stmt.run(product_name, unit_price, stock_qty, product_id);
+const rowsAffected = await execute(sqlText,
+  { name: product_name, price: unit_price, stock: stock_qty, id: product_id });
 
-if (result.changes === 0) {
+if (rowsAffected === 0) {
   throw new Error('ไม่พบระเบียนที่ต้องการแก้ไขในฐานข้อมูล');
 }`
     },
@@ -70,12 +70,12 @@ if (result.changes === 0) {
       title: '4. การลบข้อมูลและการป้องกัน FK (DELETE OPERATION)',
       file: 'src/server/api.ts (บรรทัด ~200)',
       desc: 'ลบข้อมูล พร้อมดักจับ Foreign Key Constraint Violation ไม่ให้ลบข้อมูลที่มีประวัติการซื้อขาย',
-      code: `const sql = 'DELETE FROM PRODUCT WHERE product_id = ?';
+      code: `const sqlText = 'DELETE FROM dbo.PRODUCT WHERE product_id=@id';
 try {
-  const result = db.prepare(sql).run(product_id);
-  return { success: true, changes: result.changes };
+  const rowsAffected = await execute(sqlText, { id: product_id });
+  return { success: true, rowsAffected };
 } catch (err: any) {
-  if (err.message.includes('FOREIGN KEY constraint failed')) {
+  if (err.number === 547) {
     // ป้องกันการลบตาม Referential Integrity Rule #14
     throw new Error('ไม่สามารถลบได้ เนื่องจากถูกอ้างอิงในประวัติการสั่งซื้อหรือการขาย');
   }
@@ -90,14 +90,14 @@ try {
       code: `const sql = \`
   SELECT p.product_id, p.product_name, p.unit_price, p.stock_qty,
          c.category_name, s.supplier_name
-  FROM PRODUCT p
-  JOIN SUPPLIER s ON p.supplier_id = s.supplier_id
-  JOIN CATEGORY c ON p.category_id = c.category_id
+  FROM dbo.PRODUCT p
+  JOIN dbo.SUPPLIER s ON p.supplier_id = s.supplier_id
+  JOIN dbo.CATEGORY c ON p.category_id = c.category_id
   WHERE p.stock_qty <= p.reorder_point
   ORDER BY p.stock_qty ASC
-  LIMIT ? OFFSET ?
+  OFFSET @offset ROWS FETCH NEXT @limit ROWS ONLY
 \`;
-const rows = db.prepare(sql).all(limit, offset);`
+const rows = await query(sql, { limit, offset });`
     }
   ];
 
@@ -144,6 +144,14 @@ const rows = db.prepare(sql).all(limit, offset);`
             }`}
           >
             ฟอร์มอธิบายโค้ดด้วยลายมือ
+          </button>
+          <button
+            onClick={() => setActiveTab('setup')}
+            className={`px-3 py-1.5 rounded-lg font-medium transition-colors ${
+              activeTab === 'setup' ? 'bg-white dark:bg-neutral-900 text-[#007AFF] shadow-xs' : 'text-neutral-600 dark:text-neutral-400'
+            }`}
+          >
+            ตั้งค่า SSMS & นำเสนอ 2 จอ
           </button>
         </div>
       </div>
@@ -393,7 +401,7 @@ const rows = db.prepare(sql).all(limit, offset);`
                   1. อธิบายการทำงานของฟังก์ชัน CONNECT & HEALTH CHECK (บรรทัดในโค้ด: src/server/db.ts)
                 </div>
                 <div className="text-neutral-400 text-[11px] italic">
-                  (นักศึกษาเขียนอธิบายด้วยลายมือ: ทำไมต้องเปิด PRAGMA foreign_keys = ON และตรวจสอบอย่างไร)
+                  (นักศึกษาเขียนอธิบายด้วยลายมือ: Connection Pool และ Windows Authentication ทำงานอย่างไร และตรวจสอบด้วย SELECT 1 อย่างไร)
                 </div>
                 <div className="border-b border-dashed border-neutral-300 pt-6" />
                 <div className="border-b border-dashed border-neutral-300 pt-6" />
@@ -446,6 +454,11 @@ const rows = db.prepare(sql).all(limit, offset);`
             </div>
           </div>
         </div>
+      )}
+      {activeTab === 'setup' && (
+        <section className="rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
+          <SqlServerPresentationGuide />
+        </section>
       )}
     </div>
   );

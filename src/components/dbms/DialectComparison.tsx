@@ -49,7 +49,7 @@ export const DialectComparison: React.FC = () => {
           <div className="p-2.5 bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200/80 dark:border-neutral-800 flex items-center justify-between">
             <span className="font-semibold text-neutral-800 dark:text-neutral-200 flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-[#007AFF]" />
-              SQLite 3 / Cloudflare D1 (ระบบที่ใช้งานจริงบนเว็บนี้)
+              SQLite 3 / Cloudflare D1 (ตัวอย่างสำหรับเปรียบเทียบ)
             </span>
             <button
               onClick={() => handleCopy(comp.sqlite, 'sqlite')}
@@ -69,7 +69,7 @@ export const DialectComparison: React.FC = () => {
           <div className="p-2.5 bg-neutral-50 dark:bg-neutral-900 border-b border-neutral-200/80 dark:border-neutral-800 flex items-center justify-between">
             <span className="font-semibold text-neutral-800 dark:text-neutral-200 flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-blue-600" />
-              Microsoft SQL Server (T-SQL Dialect สำหรับ SSMS)
+              Microsoft SQL Server (ระบบที่ใช้งานจริง / เปิดดูผ่าน SSMS)
             </span>
             <button
               onClick={() => handleCopy(comp.tsql, 'tsql')}
